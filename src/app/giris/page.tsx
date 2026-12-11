@@ -12,9 +12,9 @@ const GIRIS_ERROR_MESSAGES: Record<string, string> = {
 export default async function GirisPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; kayit?: string }>;
+  searchParams: Promise<{ error?: string; kayit?: string; sifre?: string }>;
 }) {
-  const { error, kayit } = await searchParams;
+  const { error, kayit, sifre } = await searchParams;
 
   return (
     <div className="flex flex-1 items-center justify-center bg-background px-4 py-10">
@@ -42,6 +42,12 @@ export default async function GirisPage({
           </p>
         ) : null}
 
+        {sifre === "yenilendi" ? (
+          <p className="mb-4 rounded-lg bg-success-bg px-3 py-2 text-xs font-medium text-success-text">
+            Şifren değiştirildi — yeni şifrenle giriş yapabilirsin.
+          </p>
+        ) : null}
+
         <form action={login} className="flex flex-col gap-3">
           <label className="flex flex-col gap-1.5 text-sm">
             <span className="font-medium text-foreground">E-posta</span>
@@ -54,7 +60,12 @@ export default async function GirisPage({
             />
           </label>
           <label className="flex flex-col gap-1.5 text-sm">
-            <span className="font-medium text-foreground">Şifre</span>
+            <span className="flex items-center justify-between font-medium text-foreground">
+              Şifre
+              <Link href="/sifremi-unuttum" className="text-xs font-medium text-primary hover:underline">
+                Şifremi unuttum
+              </Link>
+            </span>
             <input
               type="password"
               name="password"

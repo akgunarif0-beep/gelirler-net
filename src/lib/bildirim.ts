@@ -44,20 +44,45 @@ export function normalizeTrMobile(input: string): string | null {
 
 const TIMEOUT_MS = 10_000;
 
-export async function sendVerificationEmail(to: string, code: string): Promise<boolean> {
-  const subject = `gelirler.net doğrulama kodunuz: ${code}`;
-  const text =
-    `gelirler.net hesabınızı doğrulamak için kodunuz: ${code}\n\n` +
-    `Kod 10 dakika geçerlidir. Bu kaydı siz yapmadıysanız bu e-postayı yok sayabilirsiniz.`;
+interface KodEpostasi {
+  konu: string;
+  aciklama: string;
+  dipnot: string;
+}
+
+function kodEpostasiOlustur(code: string, m: KodEpostasi) {
+  const text = `${m.aciklama}\n\n${code}\n\n${m.dipnot}`;
   const html = `<!doctype html><html lang="tr"><body style="margin:0;background:#f5f7fb;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="100%" style="max-width:440px;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px" cellpadding="0" cellspacing="0">
 <tr><td style="padding:28px">
 <p style="margin:0 0 16px;font-size:18px;font-weight:bold">gelirler.net</p>
-<p style="margin:0 0 12px;font-size:14px">Hesabınızı doğrulamak için aşağıdaki kodu kullanın:</p>
+<p style="margin:0 0 12px;font-size:14px">${m.aciklama}</p>
 <p style="margin:0 0 16px;font-size:32px;font-weight:bold;letter-spacing:8px">${code}</p>
-<p style="margin:0;font-size:12px;color:#64748b">Kod 10 dakika geçerlidir. Bu kaydı siz yapmadıysanız bu e-postayı yok sayabilirsiniz.</p>
+<p style="margin:0;font-size:12px;color:#64748b">${m.dipnot}</p>
 </td></tr></table></td></tr></table></body></html>`;
+  return { subject: `${m.konu}: ${code}`, text, html };
+}
+
+export function sendVerificationEmail(to: string, code: string): Promise<boolean> {
+  return sendCodeEmail(to, code, {
+    konu: "gelirler.net doğrulama kodunuz",
+    aciklama: "Hesabınızı doğrulamak için aşağıdaki kodu kullanın:",
+    dipnot: "Kod 10 dakika geçerlidir. Bu kaydı siz yapmadıysanız bu e-postayı yok sayabilirsiniz.",
+  });
+}
+
+export function sendPasswordResetEmail(to: string, code: string): Promise<boolean> {
+  return sendCodeEmail(to, code, {
+    konu: "gelirler.net şifre sıfırlama kodunuz",
+    aciklama: "Şifrenizi sıfırlamak için aşağıdaki kodu kullanın:",
+    dipnot:
+      "Kod 10 dakika geçerlidir. Şifre sıfırlamayı siz istemediyseniz bu e-postayı yok sayın; şifreniz değişmez.",
+  });
+}
+
+async function sendCodeEmail(to: string, code: string, m: KodEpostasi): Promise<boolean> {
+  const { subject, text, html } = kodEpostasiOlustur(code, m);
 
   if (!RESEND_API_KEY) {
     if (IS_PRODUCTION) return false;

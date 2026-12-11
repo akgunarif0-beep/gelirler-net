@@ -21,7 +21,9 @@ export function newCode(): string {
   return String(randomInt(0, 1_000_000)).padStart(6, "0");
 }
 
-function hashCode(pendingId: string, code: string): string {
+/** Kodun, ait olduğu kaydın numarasına bağlı HMAC özeti (şifre sıfırlamada da
+ * kullanılır). */
+export function hashCode(pendingId: string, code: string): string {
   return createHmac("sha256", PEPPER).update(`${pendingId}:${code}`).digest("hex");
 }
 
