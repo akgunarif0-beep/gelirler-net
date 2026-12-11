@@ -161,7 +161,7 @@ export function KayitForm() {
           type="password"
           name="sifre"
           required
-          minLength={6}
+          minLength={8}
           placeholder="••••••••"
           className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
         />
@@ -173,7 +173,7 @@ export function KayitForm() {
           type="password"
           name="sifreTekrar"
           required
-          minLength={6}
+          minLength={8}
           placeholder="••••••••"
           className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
         />

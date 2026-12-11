@@ -2,31 +2,28 @@
 // yalnızca async server action'lar export edebildiğinden ("use server"
 // kısıtlaması), sabit/tip/yardımcı fonksiyonlar buraya ayrıldı.
 
+/** Bekleyen kaydın sunucudaki numarasını (kayit_bekleyen.id) tutan çerez.
+ * Kodlar ve şifre ARTIK çerezde değil — bkz. src/lib/kayit-store.ts. */
 export const PENDING_KAYIT_COOKIE = "gn_pending_kayit";
 export const PENDING_KAYIT_MAX_AGE = 60 * 30; // 30 dk
 
-export interface PendingKayit {
+/** Doğrulama kodlarının geçerlilik süresi. */
+export const KOD_GECERLILIK_DK = 10;
+/** Bir bekleyen kayıt için izin verilen en fazla yanlış kod denemesi. */
+export const MAX_DENEME = 5;
+/** Aynı bekleyen kayıt için en fazla kod gönderimi (ilk gönderim dahil). */
+export const MAX_GONDERIM = 5;
+/** Yeniden gönderim için beklenmesi gereken süre (saniye). */
+export const YENIDEN_GONDERIM_BEKLEME_SN = 60;
+
+export interface KayitProfili {
   hesapTuru: "sahis" | "tuzel";
   adSoyadUnvan: string;
   vknTckn: string;
   vergiDairesi: string;
-  email: string;
-  telefon: string;
   /** Kayıt formunda seçilen panel — hesap doğrulanınca bu role doğrudan
    * yönlendirilir (bkz. src/lib/kullanicilar-store.ts, createKayit). */
   rol: "mukellef" | "smmm";
-  emailKodu: string;
-  smsKodu: string;
-  /** Kullanıcının seçtiği parola — yalnızca bu httpOnly, 30 dk ömürlü cookie
-   * içinde geçici olarak tutulur. E-posta+SMS doğrulaması başarılı olduğunda
-   * Supabase Auth hesabını oluşturmak için bir kez kullanılır ve ardından bu
-   * cookie silinir — hiçbir yerde düz metin olarak kalıcı saklanmaz (bkz.
-   * src/app/actions/kayit.ts). */
-  sifre: string;
-}
-
-export function randomCode() {
-  return String(Math.floor(100000 + Math.random() * 900000));
 }
 
 /**

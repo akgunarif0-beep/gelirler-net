@@ -71,12 +71,10 @@ function mapRow(row: KullaniciRow): KullaniciKaydi {
 }
 
 /**
- * /kayit-ol/dogrula'da e-posta+SMS doğrulaması tamamlanınca çağrılır.
- * Supabase yapılandırılmamışsa veya yazma başarısız olursa sessizce yutulur
- * — bu, kayıt akışının demo/offline ortamda da tamamlanabilmesi için
- * bilinçli bir tercihtir (bkz. bu dosyanın başındaki not). Çağıran taraf
- * (verifyRegistration) buna ek olarak eski YENI_KAYIT_COOKIE mekanizmasını
- * da korur.
+ * /kayit-ol/dogrula'da e-posta (+SMS) doğrulaması tamamlanınca çağrılır.
+ * Yazma başarılıysa true döner. false dönerse kullanıcı giriş yapamaz (bkz.
+ * login()), bu yüzden çağıran taraf hata gösterip bekleyen kaydı silmeden
+ * tekrar denemeye izin vermelidir.
  */
 export async function createKayit(input: {
   email: string;
@@ -89,11 +87,11 @@ export async function createKayit(input: {
   /** Supabase Auth'ta az önce oluşturulan gerçek hesabın id'si — bkz.
    * verifyRegistration(). */
   authUserId: string;
-}): Promise<void> {
-  if (!isSupabaseAdminConfigured) return;
+}): Promise<boolean> {
+  if (!isSupabaseAdminConfigured) return false;
   try {
     const supabase = createAdminClient();
-    await supabase.from("kullanicilar").upsert(
+    const { error } = await supabase.from("kullanicilar").upsert(
       {
         email: input.email.toLowerCase(),
         ad_soyad_unvan: input.adSoyadUnvan,
@@ -107,9 +105,15 @@ export async function createKayit(input: {
       },
       { onConflict: "email" },
     );
+    if (error) {
+      console.error("[kullanicilar] kayıt yazılamadı", error.message);
+      return false;
+    }
+    return true;
   } catch {
-    // Supabase'e ulaşılamadı — kayıt akışı yine de /giris'e yönlendirilmeye
-    // devam eder (bkz. verifyRegistration).
+    // Supabase'e ulaşılamadı — çağıran (verifyRegistration) kullanıcıya hata
+    // gösterir; bekleyen kayıt silinmediği için tekrar denenebilir.
+    return false;
   }
 }
 

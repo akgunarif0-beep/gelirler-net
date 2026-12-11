@@ -5,10 +5,16 @@ const ERROR_MESSAGES: Record<string, string> = {
   "eksik-bilgi": "Lütfen tüm alanları doldur.",
   "gecersiz-vkn": "VKN / TCKN 11 haneli rakamlardan oluşmalı.",
   "sifre-uyusmuyor": "Girdiğin şifreler birbiriyle uyuşmuyor.",
-  "sifre-kisa": "Şifre en az 6 karakter olmalı.",
+  "sifre-kisa": "Şifre en az 8 karakter olmalı.",
   "rol-secilmedi": "Lütfen devam etmeden önce bir panel seç.",
+  "gecersiz-email": "Lütfen geçerli bir e-posta adresi gir.",
+  "gecersiz-telefon": "Lütfen geçerli bir cep telefonu numarası gir (ör. 0532 123 45 67).",
   "hesap-olusturulamadi": "Hesabın oluşturulamadı, lütfen tekrar dene.",
   "sunucu-yapilandirilmadi": "Kayıt şu anda alınamıyor — lütfen daha sonra tekrar dene.",
+  "gonderilemedi": "Doğrulama kodu gönderilemedi. Lütfen bilgilerini kontrol edip tekrar dene.",
+  "cok-fazla-istek": "Çok fazla deneme yapıldı. Lütfen bir süre sonra tekrar dene.",
+  "cok-fazla-deneme": "Çok fazla yanlış kod girildi; güvenliğin için kayıt iptal edildi. Lütfen baştan başla.",
+  "sure-doldu": "Kayıt oturumunun süresi doldu. Lütfen baştan başla.",
 };
 
 export default async function KayitOlPage({
