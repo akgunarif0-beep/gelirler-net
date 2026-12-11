@@ -37,9 +37,11 @@ export async function proxy(request: NextRequest) {
 
   // Supabase oturum çerezlerini her istekte tazelemek (refresh) için resmi
   // Supabase SSR middleware deseni: createServerClient oluşturulduktan hemen
-  // sonra, araya başka kod girmeden getUser() çağrılmalı — aksi halde
+  // sonra, araya başka kod girmeden getClaims() çağrılmalı — aksi halde
   // kullanıcıların rastgele oturumunun kapanması gibi hatalar ayıklaması çok
-  // zor hatalara yol açabilir.
+  // zor hatalara yol açabilir. getClaims(), süresi dolmuş belirteci gerekirse
+  // yeniler ve imzayı (ES256) sunucu içinde doğrular; getUser()'ın aksine her
+  // istekte Supabase Auth sunucusuna gitmez (bkz. lib/auth.ts getSession).
   let response = NextResponse.next({ request });
   let user: { email?: string | null } | null = null;
 
@@ -59,10 +61,8 @@ export async function proxy(request: NextRequest) {
       },
     });
 
-    const {
-      data: { user: supabaseUser },
-    } = await supabase.auth.getUser();
-    user = supabaseUser;
+    const { data, error } = await supabase.auth.getClaims();
+    user = !error && data?.claims ? { email: data.claims.email ?? null } : null;
   }
 
   if (!isProtected) return response;

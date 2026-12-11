@@ -26,9 +26,67 @@ interface PlanPricingRow {
   custom: boolean | null;
 }
 
+/**
+ * Fiyatlar nadiren değişir ama anasayfa, /fiyatlandirma, /odeme ve
+ * /lisans-satin-al her istekte okur. Her seferinde İrlanda'daki Supabase'e
+ * gitmek yerine sonucu süreç belleğinde tutuyoruz:
+ *
+ * - Kurucu panelinden yapılan değişiklik (writePlanPricing) önbelleği anında
+ *   günceller — fiyat değişikliği hemen yansır.
+ * - Supabase panelinden doğrudan yapılan bir değişiklik en geç
+ *   PRICING_CACHE_TTL_MS sonra yansır.
+ * - Önbellek globalThis'te tutulur: Next.js her rotayı ayrı paketleyebildiği
+ *   için modül düzeyindeki bir değişken, API rotası ile sayfalar arasında
+ *   paylaşılmayabilirdi. Uygulama sunucuda tek bir süreç olarak çalıştığı
+ *   (PM2, fork modu) için globalThis tüm rotalar arasında ortaktır.
+ */
+const PRICING_CACHE_TTL_MS = 5 * 60 * 1000;
+/** Supabase'e ulaşılamadığında her istekte yeniden denemeyelim diye kısa süre. */
+const PRICING_ERROR_RETRY_MS = 30 * 1000;
+
+interface PricingCache {
+  value: PlanPricing[];
+  expiresAt: number;
+  inflight?: Promise<PlanPricing[]>;
+}
+
+const pricingGlobal = globalThis as typeof globalThis & {
+  __gelirlerPlanPricingCache?: PricingCache;
+  /** Her yazmada artar. Yazmadan ÖNCE başlamış bir okuma, bittiğinde eski
+   * veriyi önbelleğe yazıp yeni fiyatların üzerine geçmesin diye kullanılır. */
+  __gelirlerPlanPricingGen?: number;
+};
+
+function currentGen() {
+  return pricingGlobal.__gelirlerPlanPricingGen ?? 0;
+}
+
+function setPricingCache(value: PlanPricing[], ttlMs: number, gen = currentGen()) {
+  if (gen !== currentGen()) return;
+  pricingGlobal.__gelirlerPlanPricingCache = { value, expiresAt: Date.now() + ttlMs };
+}
+
 export async function readPlanPricing(): Promise<PlanPricing[]> {
   if (!isSupabaseAdminConfigured) return planPricingInitial;
 
+  const cached = pricingGlobal.__gelirlerPlanPricingCache;
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+  // Aynı anda gelen istekler tek bir veritabanı sorgusunu paylaşsın.
+  if (cached?.inflight) return cached.inflight;
+
+  const inflight = fetchPlanPricing(cached?.value, currentGen()).finally(() => {
+    const current = pricingGlobal.__gelirlerPlanPricingCache;
+    if (current?.inflight === inflight) delete current.inflight;
+  });
+  pricingGlobal.__gelirlerPlanPricingCache = {
+    value: cached?.value ?? planPricingInitial,
+    expiresAt: cached?.expiresAt ?? 0,
+    inflight,
+  };
+  return inflight;
+}
+
+async function fetchPlanPricing(stale: PlanPricing[] | undefined, gen: number): Promise<PlanPricing[]> {
   try {
     const supabase = createAdminClient();
     const { data, error } = await supabase
@@ -36,18 +94,30 @@ export async function readPlanPricing(): Promise<PlanPricing[]> {
       .select("plan, monthly, yearly_monthly, custom")
       .order("sort_order", { ascending: true });
 
-    if (error || !data || data.length === 0) return planPricingInitial;
+    if (error || !data) {
+      const fallback = stale ?? planPricingInitial;
+      setPricingCache(fallback, PRICING_ERROR_RETRY_MS, gen);
+      return fallback;
+    }
+    if (data.length === 0) {
+      setPricingCache(planPricingInitial, PRICING_CACHE_TTL_MS, gen);
+      return planPricingInitial;
+    }
 
-    return (data as PlanPricingRow[]).map((row) => ({
+    const plans = (data as PlanPricingRow[]).map((row) => ({
       plan: row.plan,
       monthly: Number(row.monthly),
       yearlyMonthly: Number(row.yearly_monthly),
       custom: row.custom ? true : undefined,
     }));
+    setPricingCache(plans, PRICING_CACHE_TTL_MS, gen);
+    return plans;
   } catch {
     // Supabase'e ulaşılamadı (ağ sorunu, proje duraklatılmış vb.) — sayfanın
-    // tamamen çökmesi yerine varsayılan fiyatları göster.
-    return planPricingInitial;
+    // tamamen çökmesi yerine son bilinen (yoksa varsayılan) fiyatları göster.
+    const fallback = stale ?? planPricingInitial;
+    setPricingCache(fallback, PRICING_ERROR_RETRY_MS, gen);
+    return fallback;
   }
 }
 
@@ -92,4 +162,11 @@ export async function writePlanPricing(plans: PlanPricing[]): Promise<void> {
     .delete()
     .not("plan", "in", `(${planNames.map((name) => `"${name}"`).join(",")})`);
   if (deleteStaleError) throw deleteStaleError;
+
+  // Yeni fiyatlar sitede hemen görünsün.
+  pricingGlobal.__gelirlerPlanPricingGen = currentGen() + 1;
+  setPricingCache(
+    plans.map((p) => ({ ...p, custom: p.custom ? true : undefined })),
+    PRICING_CACHE_TTL_MS,
+  );
 }

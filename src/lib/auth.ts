@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { TRIAL_DAYS, LICENSE_DAYS } from "@/lib/lisans";
 import type { RoleSlug } from "@/lib/roles";
@@ -53,8 +54,19 @@ export interface Session {
  * sınırı Supabase'in kendi oturumudur. Bu nedenle burada sadece çerezlere
  * bakmak YETERLİ DEĞİLDİR: bir saldırganın gn_user/gn_role çerezlerini elle
  * taklit etmesiyle sahte bir oturum oluşturmasını engellemek için
- * supabase.auth.getUser() ile gerçek Supabase oturumunun var olduğu ve
- * e-postanın eşleştiği ayrıca doğrulanır.
+ * Supabase oturum belirtecinin (JWT) imzası doğrulanır ve içindeki e-postanın
+ * çerezdekiyle eşleştiği kontrol edilir.
+ *
+ * Performans: doğrulama supabase.auth.getClaims() ile yapılır. Projemiz
+ * asimetrik (ES256) JWT imzalama anahtarı kullandığından imza, Supabase'in
+ * yayınladığı açık anahtarla SUNUCU İÇİNDE doğrulanır (açık anahtar
+ * süreç belleğinde önbelleklenir) — eskiden kullanılan getUser() her
+ * çağrıda İrlanda'daki Supabase Auth sunucusuna gidip geliyordu. Bunun
+ * bedeli: Supabase panelinden silinen/oturumu kapatılan bir kullanıcının
+ * mevcut belirteci, süresi dolana kadar (varsayılan 1 saat) geçerli sayılır.
+ * Ayrıca React cache() sayesinde aynı sayfa isteği içinde (ör. layout +
+ * page) getSession() birden çok kez çağrılsa da doğrulama yalnızca bir kez
+ * yapılır.
  *
  * İstisna: Kurucu (dahili ekip) kimliği Supabase Auth'tan tamamen bağımsız,
  * kendi (env-var parola + başarısız deneme kilitlemesi ile korunan) iç ekip
@@ -62,7 +74,7 @@ export interface Session {
  * oturumu hiç oluşturulmadığından, bu kontrol KURUCU_IDENTITY_COOKIE
  * mevcutken atlanır (role o an "mukellef" gibi önizlenen başka bir değer
  * olsa bile). */
-export async function getSession(): Promise<Session | null> {
+export const getSession = cache(async function getSession(): Promise<Session | null> {
   const store = await cookies();
   const email = store.get(USER_COOKIE)?.value;
   const role = store.get(ROLE_COOKIE)?.value as RoleSlug | undefined;
@@ -72,11 +84,11 @@ export async function getSession(): Promise<Session | null> {
 
   if (!isKurucu && isSupabaseConfigured) {
     const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-      error,
-    } = await supabase.auth.getUser();
-    if (error || !user || user.email !== email) {
+    const { data, error } = await supabase.auth.getClaims();
+    const claimEmail = data?.claims?.email;
+    // Supabase e-postaları küçük harfe çevirerek saklar; kullanıcı girişte
+    // büyük harf kullanmış olabileceğinden karşılaştırma harf duyarsızdır.
+    if (error || !claimEmail || claimEmail.toLowerCase() !== email.toLowerCase()) {
       return null;
     }
   }
@@ -90,7 +102,7 @@ export async function getSession(): Promise<Session | null> {
     licenseUntil: store.get(LICENSE_COOKIE)?.value,
     isKurucu,
   };
-}
+});
 
 /** Header'daki deneme/lisans rozetini ve ödeme linkini besler. Kurucu (dahili
  * ekip) rolünde çağrılmaz — yalnızca müşteri panelleri (mükellef/SMMM vb.)
