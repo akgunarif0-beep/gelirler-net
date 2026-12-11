@@ -1,0 +1,328 @@
+"use client";
+
+/**
+ * Robom.com incelemesinde görülen "Toplu Gider Girişi" (fiş/fatura
+ * fotoğraflarından yapay zeka ile toplu gider okuma) özelliğinin gerçekçi
+ * simülasyonu.
+ *
+ * Bu ortamda gerçek bir görüntü işleme / OCR / yapay zeka servisi
+ * ÇALIŞMAZ. Kullanıcı bir veya daha fazla fiş/fatura görseli (veya PDF)
+ * seçtiğinde, dosya adı ve boyutundan türetilen deterministik bir tohuma
+ * (seed) göre örnek Tedarikçi / Tutar / Tarih / KDV değerleri üretilir ve
+ * "Onayınızı Bekleyen Giderler" kuyruğuna eklenir. Kullanıcı bu değerleri
+ * onaylamadan önce serbestçe düzenleyebilir; "Onayla" dediğinde satır,
+ * GiderEkle.tsx'teki manuel akışla birebir aynı şekilde Gider Listesi'ne
+ * (GIDER_LISTESI_STORE_KEY) eklenir.
+ */
+
+import { useRef, useState } from "react";
+import {
+  Check,
+  FileImage,
+  Loader2,
+  Sparkles,
+  Trash2,
+  TriangleAlert,
+  Upload,
+} from "lucide-react";
+import { Card } from "@/components/ui/Card";
+import { useMukellefStore } from "@/lib/mukellef-store";
+import { mukellefler } from "@/lib/mock-data";
+import { inputClass, primaryButtonClass, secondaryButtonClass } from "../tanimlar/shared";
+import { GIDER_LISTESI_STORE_KEY, SEED_GIDERLER } from "./GiderEkle";
+
+const KDV_ORANLARI = [0, 0.01, 0.1, 0.2];
+const MAX_DOSYA = 20;
+
+interface KuyrukKalemi {
+  id: string;
+  dosyaAdi: string;
+  tedarikci: string;
+  tutar: string;
+  tarih: string;
+  kdvOran: number;
+  aciklama: string;
+}
+
+/** Dosya adı + boyutundan basit, deterministik bir sayısal tohum üretir —
+ * aynı dosya her seferinde aynı "AI sonucunu" üretsin diye (gerçek bir hash
+ * değildir, sadece demo amaçlı tekrarlanabilirlik sağlar). */
+function seedFromFile(file: File): number {
+  let hash = 0;
+  const kaynak = `${file.name}:${file.size}`;
+  for (let i = 0; i < kaynak.length; i++) hash = (hash * 31 + kaynak.charCodeAt(i)) >>> 0;
+  return hash;
+}
+
+function dosyaAdindanAciklama(dosyaAdi: string): string {
+  const uzantisiz = dosyaAdi.replace(/\.[^/.]+$/, "");
+  const temiz = uzantisiz.replace(/[-_]+/g, " ").trim();
+  if (!temiz || /^(img|photo|resim|foto|scan|image|fiş|fis)?\s*\d*$/i.test(temiz)) {
+    return "Fiş/Fatura Görseli (AI ile okundu)";
+  }
+  return temiz
+    .split(" ")
+    .filter(Boolean)
+    .map((w) => w[0].toLocaleUpperCase("tr-TR") + w.slice(1))
+    .join(" ");
+}
+
+function kuyrukKalemiUret(file: File): KuyrukKalemi {
+  const seed = seedFromFile(file);
+  const tedarikciIdx = seed % mukellefler.length;
+  const tutar = 45 + (seed % 48500) / 100; // ~45,00 – 530,00 ₺ aralığında, dosyaya özel sabit tutar
+  const gunOnce = seed % 30;
+  const tarihObj = new Date();
+  tarihObj.setDate(tarihObj.getDate() - gunOnce);
+  const kdvOran = KDV_ORANLARI[seed % KDV_ORANLARI.length];
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+
+  return {
+    id: `kuyruk-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    dosyaAdi: file.name,
+    tedarikci: mukellefler[tedarikciIdx]?.name ?? "—",
+    tutar: tutar.toFixed(2),
+    tarih: `${tarihObj.getFullYear()}-${pad(tarihObj.getMonth() + 1)}-${pad(tarihObj.getDate())}`,
+    kdvOran,
+    aciklama: dosyaAdindanAciklama(file.name),
+  };
+}
+
+function toTrDate(isoDate: string) {
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("tr-TR");
+}
+
+export function TopluGiderGirisi() {
+  const store = useMukellefStore();
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [kuyruk, setKuyruk] = useState<KuyrukKalemi[]>([]);
+
+  const dosyalariIsle = (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList).slice(0, MAX_DOSYA);
+    if (fileList.length > MAX_DOSYA) {
+      store?.pushToast(`Tek seferde en fazla ${MAX_DOSYA} dosya yükleyebilirsiniz — ilk ${MAX_DOSYA} dosya alındı.`, "info");
+    }
+    setIsProcessing(true);
+    // Gerçek bir AI/OCR servisine istek yokken dahi kullanıcıya "işleniyor"
+    // hissi vermek için kısa bir gecikme simüle edilir.
+    window.setTimeout(() => {
+      const yeniKalemler = files.map(kuyrukKalemiUret);
+      setKuyruk((prev) => [...prev, ...yeniKalemler]);
+      setIsProcessing(false);
+      store?.pushToast(
+        `${files.length} dosya okundu — tutarları onaylamadan önce kontrol edin.`,
+        "success",
+      );
+    }, 900);
+    if (inputRef.current) inputRef.current.value = "";
+  };
+
+  const kalemGuncelle = (id: string, patch: Partial<KuyrukKalemi>) => {
+    setKuyruk((prev) => prev.map((k) => (k.id === id ? { ...k, ...patch } : k)));
+  };
+
+  const kalemSil = (id: string) => setKuyruk((prev) => prev.filter((k) => k.id !== id));
+
+  const kalemOnayla = (id: string) => {
+    const kalem = kuyruk.find((k) => k.id === id);
+    if (!kalem) return;
+    const tutarSayi = Number(kalem.tutar) || 0;
+    if (tutarSayi <= 0) {
+      store?.pushToast("Onaylamadan önce geçerli bir tutar girin.", "destructive");
+      return;
+    }
+    store?.addExtraRow(
+      GIDER_LISTESI_STORE_KEY,
+      {
+        __rowId: `gider-${Date.now()}`,
+        Tarih: toTrDate(kalem.tarih),
+        "Fiş No": "—",
+        Cari: kalem.tedarikci,
+        Açıklama: `${kalem.aciklama} (Toplu Gider Girişi — AI ile okundu)`,
+        Ödeme: "Ödenecek",
+        Tutar: `${tutarSayi.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺`,
+        Bakiye: `${tutarSayi.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺`,
+        "Ödeme Tarihi": toTrDate(kalem.tarih),
+        Kategori: "—",
+      },
+      SEED_GIDERLER,
+    );
+    setKuyruk((prev) => prev.filter((k) => k.id !== id));
+    store?.pushToast(`"${kalem.dosyaAdi}" Gider Listesi'ne eklendi.`, "success");
+  };
+
+  const tumunuOnayla = () => {
+    if (kuyruk.length === 0) return;
+    const gecerli = kuyruk.filter((k) => (Number(k.tutar) || 0) > 0);
+    const gecersizSayisi = kuyruk.length - gecerli.length;
+    for (const kalem of gecerli) {
+      const tutarSayi = Number(kalem.tutar) || 0;
+      store?.addExtraRow(
+        GIDER_LISTESI_STORE_KEY,
+        {
+          __rowId: `gider-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          Tarih: toTrDate(kalem.tarih),
+          "Fiş No": "—",
+          Cari: kalem.tedarikci,
+          Açıklama: `${kalem.aciklama} (Toplu Gider Girişi — AI ile okundu)`,
+          Ödeme: "Ödenecek",
+          Tutar: `${tutarSayi.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺`,
+          Bakiye: `${tutarSayi.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺`,
+          "Ödeme Tarihi": toTrDate(kalem.tarih),
+          Kategori: "—",
+        },
+        SEED_GIDERLER,
+      );
+    }
+    setKuyruk((prev) => prev.filter((k) => (Number(k.tutar) || 0) <= 0));
+    store?.pushToast(
+      gecersizSayisi > 0
+        ? `${gecerli.length} gider eklendi, ${gecersizSayisi} kayıt geçersiz tutar nedeniyle kuyrukta bırakıldı.`
+        : `${gecerli.length} gider Gider Listesi'ne eklendi.`,
+      gecersizSayisi > 0 ? "info" : "success",
+    );
+  };
+
+  return (
+    <div className="flex flex-col gap-4 pb-4">
+      <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+        <TriangleAlert size={15} className="mt-0.5 shrink-0" />
+        <span>
+          <strong>Demo/Simülasyon:</strong> Bu ortamda gerçek bir görüntü işleme/OCR/yapay zeka servisi
+          çalışmıyor. Seçtiğiniz dosyaların adı ve boyutu temel alınarak örnek Tedarikçi, Tutar, Tarih ve KDV
+          değerleri öneriliyor — Gider Listesi&apos;ne eklemeden önce bu değerleri mutlaka kontrol edip
+          düzeltin.
+        </span>
+      </div>
+
+      <Card className="flex flex-col items-center gap-3 border-dashed py-8 text-center">
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EFF6FF] text-primary">
+          <Sparkles size={20} />
+        </span>
+        <div>
+          <h3 className="text-sm font-bold text-foreground">Fiş / Fatura Fotoğraflarını Yükleyin</h3>
+          <p className="mt-1 text-xs text-muted-text">
+            Tek seferde en fazla {MAX_DOSYA} görsel veya PDF seçebilirsiniz. Yapay zeka her dosyadan tutar,
+            tarih ve tedarikçi bilgisini okumaya çalışır (demo verisiyle simüle edilir).
+          </p>
+        </div>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/*,.pdf"
+          multiple
+          className="hidden"
+          onChange={(e) => dosyalariIsle(e.target.files)}
+        />
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          disabled={isProcessing}
+          className={`${primaryButtonClass} disabled:cursor-not-allowed disabled:opacity-60`}
+        >
+          {isProcessing ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
+          {isProcessing ? "AI ile Okunuyor..." : "Dosya Seç"}
+        </button>
+      </Card>
+
+      {kuyruk.length > 0 ? (
+        <Card className="flex flex-col gap-3 p-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-4">
+            <h3 className="text-sm font-bold uppercase tracking-wide text-muted-text">
+              Onayınızı Bekleyen Giderler ({kuyruk.length})
+            </h3>
+            <button type="button" onClick={tumunuOnayla} className={primaryButtonClass}>
+              <Check size={13} />
+              Tümünü Onayla
+            </button>
+          </div>
+          <div className="flex flex-col divide-y divide-border">
+            {kuyruk.map((k) => (
+              <div key={k.id} className="flex flex-col gap-2.5 px-5 py-4">
+                <div className="flex items-center gap-2 text-xs font-semibold text-muted-text">
+                  <FileImage size={14} />
+                  {k.dosyaAdi}
+                </div>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-5">
+                  <label className="flex flex-col gap-1 text-xs font-medium text-foreground sm:col-span-2">
+                    Tedarikçi
+                    <select
+                      value={k.tedarikci}
+                      onChange={(e) => kalemGuncelle(k.id, { tedarikci: e.target.value })}
+                      className={inputClass}
+                    >
+                      {mukellefler.map((m) => (
+                        <option key={m.name} value={m.name}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-medium text-foreground">
+                    Tutar (₺)
+                    <input
+                      type="number"
+                      min={0}
+                      step={0.01}
+                      value={k.tutar}
+                      onChange={(e) => kalemGuncelle(k.id, { tutar: e.target.value })}
+                      className={inputClass}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-medium text-foreground">
+                    Tarih
+                    <input
+                      type="date"
+                      value={k.tarih}
+                      onChange={(e) => kalemGuncelle(k.id, { tarih: e.target.value })}
+                      className={inputClass}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-medium text-foreground">
+                    KDV Oranı
+                    <select
+                      value={k.kdvOran}
+                      onChange={(e) => kalemGuncelle(k.id, { kdvOran: Number(e.target.value) })}
+                      className={inputClass}
+                    >
+                      {KDV_ORANLARI.map((o) => (
+                        <option key={o} value={o}>
+                          %{Math.round(o * 100)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <label className="flex flex-col gap-1 text-xs font-medium text-foreground">
+                  Açıklama
+                  <input
+                    value={k.aciklama}
+                    onChange={(e) => kalemGuncelle(k.id, { aciklama: e.target.value })}
+                    className={inputClass}
+                  />
+                </label>
+                <div className="flex justify-end gap-2">
+                  <button type="button" onClick={() => kalemSil(k.id)} className={secondaryButtonClass}>
+                    <Trash2 size={13} />
+                    Sil
+                  </button>
+                  <button type="button" onClick={() => kalemOnayla(k.id)} className={primaryButtonClass}>
+                    <Check size={13} />
+                    Onayla
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="h-1" />
+        </Card>
+      ) : null}
+    </div>
+  );
+}

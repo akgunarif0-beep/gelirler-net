@@ -1,0 +1,18 @@
+[
+  {
+    "plan": "Başlangıç",
+    "monthly": 750,
+    "yearlyMonthly": 625
+  },
+  {
+    "plan": "Profesyonel",
+    "monthly": 1050,
+    "yearlyMonthly": 875
+  },
+  {
+    "plan": "Kurumsal",
+    "monthly": 0,
+    "yearlyMonthly": 0,
+    "custom": true
+  }
+]

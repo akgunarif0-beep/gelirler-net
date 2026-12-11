@@ -1,0 +1,112 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { FileDown, Plus, Search, Trash2 } from "lucide-react";
+import { Card } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { useMukellefStore } from "@/lib/mukellef-store";
+import { downloadCsv } from "@/lib/utils";
+import { GIDER_LISTESI_STORE_KEY, SEED_GIDERLER } from "./GiderEkle";
+
+const GIDER_LISTESI_COLUMNS = [
+  { key: "Tarih", label: "Tarih" },
+  { key: "Fiş No", label: "Fiş No" },
+  { key: "Cari", label: "Cari" },
+  { key: "Açıklama", label: "Açıklama" },
+  { key: "Ödeme", label: "Ödeme" },
+  { key: "Tutar", label: "Tutar" },
+  { key: "Bakiye", label: "Bakiye" },
+];
+
+export function GiderListesi() {
+  const store = useMukellefStore();
+  const seed = useMemo(() => SEED_GIDERLER, []);
+  const rows = store?.getExtraRows(GIDER_LISTESI_STORE_KEY, seed) ?? seed;
+  const [query, setQuery] = useState("");
+
+  const filtered = useMemo(() => {
+    if (!query.trim()) return rows;
+    const q = query.trim().toLowerCase();
+    return rows.filter((r) => (r["Fiş No"] ?? "").toLowerCase().includes(q) || (r["Açıklama"] ?? "").toLowerCase().includes(q));
+  }, [rows, query]);
+
+  const sil = (rowId: string) => store?.deleteExtraRow(GIDER_LISTESI_STORE_KEY, rowId, seed);
+
+  const exportNow = () => {
+    downloadCsv("gider-listesi.csv", filtered, GIDER_LISTESI_COLUMNS);
+    store?.pushToast(`${filtered.length} gider kaydı dışa aktarıldı.`, "success");
+  };
+
+  return (
+    <Card className="flex flex-col gap-3 p-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-4">
+        <h3 className="text-sm font-bold uppercase tracking-wide text-muted-text">Gider Listesi</h3>
+        <Link
+          href="/mukellef/gider/gider-ekle"
+          className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1B3696]"
+        >
+          <Plus size={13} />
+          Gider Oluştur
+        </Link>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 px-5">
+        <div className="relative flex-1 min-w-[220px] max-w-[420px]">
+          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-text" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Fiş No veya Gider Açıklaması"
+            className="w-full rounded-lg border border-border bg-background py-2 pl-8 pr-3 text-sm outline-none focus:border-primary"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={exportNow}
+          aria-label="Excel'e aktar"
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-success hover:bg-success-bg"
+          title="Excel'e aktar"
+        >
+          <FileDown size={16} />
+        </button>
+      </div>
+
+      <div className="flex flex-col divide-y divide-border">
+        {filtered.length === 0 ? (
+          <p className="px-5 py-8 text-center text-sm text-muted-text">Kayıtlı gider bulunamadı.</p>
+        ) : (
+          filtered.map((r) => (
+            <div key={r.__rowId} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 hover:bg-muted-bg/50">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[11px] font-semibold text-muted-text">Gider Tarihi: {r.Tarih}</span>
+                <span className="text-sm font-medium text-foreground">{r.Cari}</span>
+                <span className="text-xs text-muted-text">{r["Açıklama"]}</span>
+                <span className="text-[11px] text-muted-text">Fiş No: {r["Fiş No"]}</span>
+              </div>
+              <div className="flex items-center gap-4">
+                <div className="flex flex-col items-end gap-0.5">
+                  <span className="text-sm font-bold text-foreground">{r.Tutar}</span>
+                  <span className={`text-xs font-semibold ${r.Bakiye === "0,00 ₺" ? "text-success-text" : "text-destructive-text"}`}>
+                    Kalan {r.Bakiye}
+                  </span>
+                  <span className="text-[11px] text-muted-text">Ödeme Tarihi: {r["Ödeme Tarihi"]}</span>
+                </div>
+                <Badge tone={r.Ödeme === "Ödendi" ? "success" : "warning"}>{r.Ödeme}</Badge>
+                <button
+                  type="button"
+                  onClick={() => sil(r.__rowId)}
+                  aria-label="Sil"
+                  className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-destructive-bg hover:text-destructive-text"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+      <div className="h-1" />
+    </Card>
+  );
+}

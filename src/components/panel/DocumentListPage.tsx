@@ -1,0 +1,706 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  Search,
+  Filter,
+  Columns3,
+  ChevronsLeft,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsRight,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpDown,
+  Eye,
+  Trash2,
+  Plus,
+  FileSpreadsheet,
+  FileText,
+  FileDown,
+  Printer,
+  CheckCircle2,
+  X,
+} from "lucide-react";
+import { PageHeading } from "@/components/ui/Card";
+import { SubNavTabs } from "@/components/ui/SubNavTabs";
+import { Modal } from "@/components/ui/Modal";
+import { StatusBadge } from "@/components/ui/Badge";
+import { downloadCsv, cn } from "@/lib/utils";
+import { useMukellefStore } from "@/lib/mukellef-store";
+import { buildDocRows, type DocumentModuleConfig } from "@/lib/document-modules";
+import { viewBelgeAsPdf, downloadBelgelerPdf, printBelgelerPdf } from "@/lib/export-utils";
+import { GelenFaturaKabulPaneli } from "@/app/mukellef/_components/e-faturalar/GelenFaturaKabulPaneli";
+import { GelenIrsaliyeKabulPaneli } from "@/app/mukellef/_components/e-irsaliyeler/GelenIrsaliyeKabulPaneli";
+
+const PAGE_SIZE_OPTIONS = [5, 10, 25, 50];
+
+function parseDdMmYyyy(value: string): Date | null {
+  const m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(value ?? "");
+  if (!m) return null;
+  return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+}
+
+function parseSortable(value: string): number | string {
+  if (value == null) return "";
+  const currency = value.match(/^₺([\d.]+),(\d{2})$/);
+  if (currency) {
+    return Number(currency[1].replace(/\./g, "")) + Number(currency[2]) / 100;
+  }
+  const date = parseDdMmYyyy(value);
+  if (date) return date.getTime();
+  const num = Number(value.replace(/\./g, "").replace(",", "."));
+  if (!Number.isNaN(num) && value.trim() !== "" && /^[\d.,₺\s]+$/.test(value)) return num;
+  return value.toLowerCase();
+}
+
+export function DocumentListPage({
+  config,
+  title,
+  subtitle,
+  basePath,
+  itemSlug,
+  tabs,
+}: {
+  config: DocumentModuleConfig;
+  title: string;
+  subtitle?: string;
+  basePath: string;
+  itemSlug: string;
+  tabs: { slug: string; label: string }[];
+}) {
+  const store = useMukellefStore();
+  const rows = useMemo(
+    () => store?.getDocumentRows(config.key) ?? buildDocRows(config.key, config.listColumns),
+    [store, config],
+  );
+
+  const [query, setQuery] = useState("");
+  const [filterValues, setFilterValues] = useState<Record<string, string>>({});
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [openPopover, setOpenPopover] = useState<string | null>(null);
+  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
+  const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(5);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [viewRow, setViewRow] = useState<Record<string, string> | null>(null);
+
+  const visibleColumns = config.listColumns.filter((c) => !hiddenCols.has(c.key));
+  const dateFilter = config.filters.find((f) => f.type === "date-range");
+  const selectFilters = config.filters.filter((f) => f.type === "select");
+
+  const baglantiAktif = store?.eFaturaEntegrator?.aktif ?? false;
+  const baglantiSaglayici = store?.eFaturaEntegrator?.saglayici ?? "";
+
+  const filtered = useMemo(() => {
+    let result = rows;
+    if (query.trim()) {
+      const q = query.trim().toLowerCase();
+      result = result.filter((r) => (r[config.searchKey] ?? "").toLowerCase().includes(q));
+    }
+    for (const f of selectFilters) {
+      const val = filterValues[f.key];
+      if (val) result = result.filter((r) => r[f.key] === val);
+    }
+    if (dateFilter && (dateFrom || dateTo)) {
+      const from = dateFrom ? new Date(dateFrom) : null;
+      const to = dateTo ? new Date(dateTo) : null;
+      result = result.filter((r) => {
+        const d = parseDdMmYyyy(r[dateFilter.key] ?? "");
+        if (!d) return true;
+        if (from && d < from) return false;
+        if (to && d > to) return false;
+        return true;
+      });
+    }
+    return result;
+  }, [rows, query, filterValues, dateFrom, dateTo, config, selectFilters, dateFilter]);
+
+  const sorted = useMemo(() => {
+    if (!sort) return filtered;
+    const copy = [...filtered];
+    copy.sort((a, b) => {
+      const av = parseSortable(a[sort.key] ?? "");
+      const bv = parseSortable(b[sort.key] ?? "");
+      if (av < bv) return sort.dir === "asc" ? -1 : 1;
+      if (av > bv) return sort.dir === "asc" ? 1 : -1;
+      return 0;
+    });
+    return copy;
+  }, [filtered, sort]);
+
+  const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const pageRows = sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+  const activeFilterCount =
+    Object.values(filterValues).filter(Boolean).length + (dateFrom || dateTo ? 1 : 0);
+
+  const toggleSort = (key: string) => {
+    setSort((prev) => {
+      if (!prev || prev.key !== key) return { key, dir: "asc" };
+      if (prev.dir === "asc") return { key, dir: "desc" };
+      return null;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selected.size === pageRows.length) {
+      setSelected(new Set());
+    } else {
+      setSelected(new Set(pageRows.map((r) => r.__rowId)));
+    }
+  };
+
+  const toggleSelectRow = (id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const patchViewRow = (patch: Record<string, string>) => {
+    if (!viewRow) return;
+    store?.updateDocumentRow(config.key, viewRow.__rowId, patch);
+    setViewRow((prev) => (prev ? { ...prev, ...patch } : prev));
+  };
+
+  const deleteRow = (rowId: string) => {
+    store?.deleteDocumentRow(config.key, rowId);
+    setSelected((prev) => {
+      const next = new Set(prev);
+      next.delete(rowId);
+      return next;
+    });
+  };
+
+  const deleteSelected = () => {
+    const count = selected.size;
+    selected.forEach((id) => store?.deleteDocumentRow(config.key, id));
+    setSelected(new Set());
+    store?.pushToast(`${count} kayıt silindi.`, "info");
+  };
+
+  const selectedRows = useMemo(
+    () => rows.filter((r) => selected.has(r.__rowId)),
+    [rows, selected],
+  );
+
+  const topluIndir = () => {
+    if (selectedRows.length === 0) return;
+    downloadBelgelerPdf(
+      selectedRows,
+      config.listColumns,
+      `${config.docNoun} — Toplu İndirme`,
+      `${itemSlug}-toplu-${Date.now()}.pdf`,
+    );
+    store?.pushToast(`${selectedRows.length} belge PDF olarak indirildi.`, "success");
+  };
+
+  const topluYazdir = () => {
+    if (selectedRows.length === 0) return;
+    printBelgelerPdf(selectedRows, config.listColumns, `${config.docNoun} — Toplu Yazdırma`);
+    store?.pushToast(`${selectedRows.length} belge yazdırmaya gönderildi.`, "info");
+  };
+
+  const exportCsv = () => {
+    downloadCsv(`${itemSlug}.csv`, sorted, visibleColumns);
+    store?.pushToast("CSV dosyası indirildi.", "success");
+  };
+
+  const clearFilters = () => {
+    setFilterValues({});
+    setDateFrom("");
+    setDateTo("");
+    setQuery("");
+    setPage(1);
+  };
+
+  const countLabel = config.countBadgeLabel
+    ? `${sorted.length} ${config.countBadgeLabel}`
+    : null;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <PageHeading title={title} subtitle={subtitle} />
+        <div className="flex flex-wrap items-center gap-2">
+          {countLabel ? (
+            <span className="rounded-lg border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground/80">
+              {countLabel}
+            </span>
+          ) : null}
+          {config.showExcelImport ? (
+            <button
+              type="button"
+              onClick={exportCsv}
+              className="flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1B3696]"
+            >
+              <FileSpreadsheet size={13} />
+              Excelden Aktar
+            </button>
+          ) : null}
+          {config.createButtonLabel ? (
+            <Link
+              href={`${basePath}/${itemSlug}/yeni`}
+              className="flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1B3696]"
+            >
+              <Plus size={13} />
+              {config.createButtonLabel}
+            </Link>
+          ) : null}
+        </div>
+      </div>
+
+      {tabs.length > 1 ? <SubNavTabs basePath={basePath} items={tabs} /> : null}
+
+      {config.connectionAware ? (
+        baglantiAktif ? (
+          <p className="flex items-start gap-2 rounded-lg bg-success-bg px-3 py-2 text-xs font-medium text-success-text">
+            <CheckCircle2 size={14} className="mt-0.5 shrink-0" />
+            <span>
+              <strong>{baglantiSaglayici}</strong> entegratör bağlantınız aktif — bu ekrandaki {config.docNoun.toLowerCase()} kayıtları
+              Luca, GİB e-Belge Portalı veya seçtiğiniz entegratör üzerinden sorgulanıyormuş gibi gösterilir (demo).
+            </span>
+          </p>
+        ) : (
+          <p className="rounded-lg bg-warning-bg-strong px-3 py-2 text-xs font-medium text-warning-text">
+            Henüz bir e-Fatura/e-Arşiv entegratör bağlantınız yok — bu ekran örnek/mock veriyle çalışıyor. Luca veya GİB e-Belge
+            Portalı üzerinden sorgulayabilmek için{" "}
+            <Link href="/mukellef/ayarlar/e-fatura-entegrator-ayarlari" className="font-semibold underline hover:text-warning-text/80">
+              Ayarlar &gt; E-Fatura Entegratör Ayarları
+            </Link>
+            &apos;ndan bağlantı kurun.
+          </p>
+        )
+      ) : config.integrationNote ? (
+        <p className="rounded-lg bg-warning-bg-strong px-3 py-2 text-xs font-medium text-warning-text">
+          {config.integrationNote}
+        </p>
+      ) : null}
+
+      {/* Search + filter chips + column picker */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-full max-w-[240px]">
+            <Search
+              size={14}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-text"
+            />
+            <input
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(1);
+              }}
+              placeholder={config.searchPlaceholder}
+              className="w-full rounded-lg border border-border bg-background py-2 pl-8 pr-3 text-sm outline-none focus:border-primary"
+            />
+          </div>
+
+          {selectFilters.map((f) => (
+            <div key={f.key} className="relative">
+              <button
+                type="button"
+                data-testid={`filter-chip-${f.key}`}
+                onClick={() => setOpenPopover((prev) => (prev === f.key ? null : f.key))}
+                className={cn(
+                  "flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors",
+                  filterValues[f.key]
+                    ? "border-primary bg-[#EFF6FF] text-primary"
+                    : "border-border bg-card text-foreground/80 hover:border-primary hover:text-primary",
+                )}
+              >
+                <Filter size={12} />
+                {filterValues[f.key] || f.label}
+              </button>
+              {openPopover === f.key ? (
+                <>
+                  <div className="fixed inset-0 z-[95]" onClick={() => setOpenPopover(null)} />
+                  <div className="absolute left-0 top-[calc(100%+6px)] z-[96] w-[220px] rounded-xl border border-border bg-card p-2 shadow-[0_18px_40px_-18px_rgba(15,23,42,0.35)]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFilterValues((prev) => ({ ...prev, [f.key]: "" }));
+                        setOpenPopover(null);
+                        setPage(1);
+                      }}
+                      className="mb-1 w-full rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-muted-text hover:bg-muted-bg"
+                    >
+                      Tümü
+                    </button>
+                    {f.options?.map((opt) => (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => {
+                          setFilterValues((prev) => ({ ...prev, [f.key]: opt }));
+                          setOpenPopover(null);
+                          setPage(1);
+                        }}
+                        className={cn(
+                          "w-full rounded-lg px-2.5 py-1.5 text-left text-xs font-medium hover:bg-muted-bg",
+                          filterValues[f.key] === opt ? "bg-[#EFF6FF] text-primary" : "text-foreground",
+                        )}
+                      >
+                        {opt}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+            </div>
+          ))}
+
+          {dateFilter ? (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setOpenPopover((prev) => (prev === "tarih" ? null : "tarih"))}
+                className={cn(
+                  "flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors",
+                  dateFrom || dateTo
+                    ? "border-primary bg-[#EFF6FF] text-primary"
+                    : "border-border bg-card text-foreground/80 hover:border-primary hover:text-primary",
+                )}
+              >
+                {dateFilter.label}
+              </button>
+              {openPopover === "tarih" ? (
+                <>
+                  <div className="fixed inset-0 z-[95]" onClick={() => setOpenPopover(null)} />
+                  <div className="absolute left-0 top-[calc(100%+6px)] z-[96] flex w-[240px] flex-col gap-2 rounded-xl border border-border bg-card p-3 shadow-[0_18px_40px_-18px_rgba(15,23,42,0.35)]">
+                    <label className="flex flex-col gap-1 text-xs font-medium text-muted-text">
+                      Başlangıç
+                      <input
+                        type="date"
+                        value={dateFrom}
+                        onChange={(e) => {
+                          setDateFrom(e.target.value);
+                          setPage(1);
+                        }}
+                        className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:border-primary"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-xs font-medium text-muted-text">
+                      Bitiş
+                      <input
+                        type="date"
+                        value={dateTo}
+                        onChange={(e) => {
+                          setDateTo(e.target.value);
+                          setPage(1);
+                        }}
+                        className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:border-primary"
+                      />
+                    </label>
+                  </div>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+
+          {activeFilterCount > 0 ? (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold text-muted-text hover:text-destructive-text"
+            >
+              <X size={12} />
+              Filtreleri Temizle
+            </button>
+          ) : null}
+        </div>
+
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setOpenPopover((prev) => (prev === "sutun" ? null : "sutun"))}
+            className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground/80 transition-colors hover:border-primary hover:text-primary"
+          >
+            <Columns3 size={13} />
+            Sütun
+          </button>
+          {openPopover === "sutun" ? (
+            <>
+              <div className="fixed inset-0 z-[95]" onClick={() => setOpenPopover(null)} />
+              <div className="absolute right-0 top-[calc(100%+6px)] z-[96] max-h-[280px] w-[220px] overflow-y-auto rounded-xl border border-border bg-card p-2 shadow-[0_18px_40px_-18px_rgba(15,23,42,0.35)]">
+                {config.listColumns.map((c) => (
+                  <label
+                    key={c.key}
+                    className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted-bg"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={!hiddenCols.has(c.key)}
+                      onChange={() =>
+                        setHiddenCols((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(c.key)) next.delete(c.key);
+                          else next.add(c.key);
+                          return next;
+                        })
+                      }
+                      className="accent-primary"
+                    />
+                    {c.label}
+                  </label>
+                ))}
+              </div>
+            </>
+          ) : null}
+        </div>
+      </div>
+
+      {selected.size > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#EFF6FF] px-3.5 py-2 text-xs font-semibold text-primary">
+          <span>{selected.size} kayıt seçildi</span>
+          <div className="flex flex-wrap items-center gap-2">
+            {config.pdfViewable ? (
+              <>
+                <button
+                  type="button"
+                  onClick={topluIndir}
+                  className="flex items-center gap-1.5 rounded-lg border border-primary bg-card px-3 py-1.5 text-xs font-semibold text-primary hover:bg-[#EFF6FF]"
+                >
+                  <FileDown size={12} />
+                  Toplu İndir
+                </button>
+                <button
+                  type="button"
+                  onClick={topluYazdir}
+                  className="flex items-center gap-1.5 rounded-lg border border-primary bg-card px-3 py-1.5 text-xs font-semibold text-primary hover:bg-[#EFF6FF]"
+                >
+                  <Printer size={12} />
+                  Toplu Yazdır
+                </button>
+              </>
+            ) : null}
+            <button
+              type="button"
+              onClick={deleteSelected}
+              className="flex items-center gap-1.5 rounded-lg bg-destructive px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#B91C1C]"
+            >
+              <Trash2 size={12} />
+              Seçilenleri Sil
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Table */}
+      <div className="overflow-x-auto rounded-xl border border-border">
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr className="bg-muted-bg">
+              <th className="whitespace-nowrap px-3 py-2.5 text-left">
+                <input
+                  type="checkbox"
+                  aria-label="Tümünü seç"
+                  checked={pageRows.length > 0 && selected.size === pageRows.length}
+                  onChange={toggleSelectAll}
+                  className="accent-primary"
+                />
+              </th>
+              {visibleColumns.map((col) => {
+                const isSorted = sort?.key === col.key;
+                const Icon = isSorted ? (sort!.dir === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
+                return (
+                  <th
+                    key={col.key}
+                    className="whitespace-nowrap px-4 py-2.5 text-left text-xs font-semibold text-muted-text"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleSort(col.key)}
+                      className={cn(
+                        "flex items-center gap-1 hover:text-foreground",
+                        isSorted && "text-primary",
+                      )}
+                    >
+                      {col.label}
+                      <Icon size={11} />
+                    </button>
+                  </th>
+                );
+              })}
+              <th className="whitespace-nowrap px-4 py-2.5 text-right text-xs font-semibold text-muted-text">
+                İşlemler
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {pageRows.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={visibleColumns.length + 2}
+                  className="px-4 py-8 text-center text-sm text-muted-text"
+                >
+                  Sonuç bulunamadı.
+                </td>
+              </tr>
+            ) : (
+              pageRows.map((row) => (
+                <tr
+                  key={row.__rowId}
+                  className={cn(
+                    "border-t border-border hover:bg-muted-bg/60",
+                    selected.has(row.__rowId) && "bg-[#EFF6FF]",
+                  )}
+                >
+                  <td className="whitespace-nowrap px-3 py-2.5">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(row.__rowId)}
+                      onChange={() => toggleSelectRow(row.__rowId)}
+                      className="accent-primary"
+                    />
+                  </td>
+                  {visibleColumns.map((col) => {
+                    const value = row[col.key] ?? "—";
+                    const isStatus = /durum$/i.test(col.key) && col.key !== "muhasebelesmeDurumu";
+                    return (
+                      <td key={col.key} className="whitespace-nowrap px-4 py-2.5 text-foreground">
+                        {isStatus ? <StatusBadge status={value} /> : value}
+                      </td>
+                    );
+                  })}
+                  <td className="whitespace-nowrap px-4 py-2.5 text-right">
+                    <div className="flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setViewRow(row)}
+                        aria-label="Görüntüle"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-muted-bg hover:text-primary"
+                      >
+                        <Eye size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteRow(row.__rowId)}
+                        aria-label="Sil"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-destructive-bg hover:text-destructive-text"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Pagination */}
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-text">
+        <div className="flex items-center gap-2">
+          <span>Satır Sayısı</span>
+          <select
+            value={pageSize}
+            onChange={(e) => {
+              setPageSize(Number(e.target.value));
+              setPage(1);
+            }}
+            className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary"
+          >
+            {PAGE_SIZE_OPTIONS.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex items-center gap-3">
+          <span>
+            Sayfa {currentPage} / {totalPages}
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setPage(1)}
+              disabled={currentPage <= 1}
+              aria-label="İlk sayfa"
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-border text-foreground/70 hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronsLeft size={13} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={currentPage <= 1}
+              aria-label="Önceki sayfa"
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-border text-foreground/70 hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeft size={13} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              disabled={currentPage >= totalPages}
+              aria-label="Sonraki sayfa"
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-border text-foreground/70 hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronRight size={13} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setPage(totalPages)}
+              disabled={currentPage >= totalPages}
+              aria-label="Son sayfa"
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-border text-foreground/70 hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronsRight size={13} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {viewRow ? (
+        <Modal
+          title="Kayıt Detayı"
+          onClose={() => setViewRow(null)}
+          maxWidth={config.incomingInvoiceWorkflow || config.receiptAdviceWorkflow ? "max-w-lg" : "max-w-md"}
+        >
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2.5">
+              {config.listColumns.map((col) => (
+                <div
+                  key={col.key}
+                  className="flex items-center justify-between gap-4 border-b border-border pb-2 text-sm last:border-0"
+                >
+                  <span className="text-muted-text">{col.label}</span>
+                  <span className="font-semibold text-foreground">{viewRow[col.key] ?? "—"}</span>
+                </div>
+              ))}
+            </div>
+            {config.pdfViewable ? (
+              <button
+                type="button"
+                onClick={() => {
+                  viewBelgeAsPdf(viewRow, config.listColumns, `${config.docNoun} — ${viewRow.faturaNo ?? viewRow.__rowId}`);
+                  store?.pushToast("PDF yeni sekmede açıldı.", "info");
+                }}
+                className="flex items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground/80 transition-colors hover:border-primary hover:text-primary"
+              >
+                <FileText size={13} />
+                PDF Olarak Görüntüle
+              </button>
+            ) : null}
+            {config.incomingInvoiceWorkflow ? (
+              <GelenFaturaKabulPaneli row={viewRow} onRowPatched={patchViewRow} />
+            ) : null}
+            {config.receiptAdviceWorkflow ? (
+              <GelenIrsaliyeKabulPaneli row={viewRow} onRowPatched={patchViewRow} />
+            ) : null}
+          </div>
+        </Modal>
+      ) : null}
+    </div>
+  );
+}

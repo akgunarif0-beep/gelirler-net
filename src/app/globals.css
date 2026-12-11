@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+:root {
+  --color-primary: #1e40af;
+  --color-secondary: #3b82f6;
+  --color-success: #059669;
+  --color-success-text: #047857;
+  --color-success-bg: #ecfdf5;
+  --color-background: #f8fafc;
+  --color-foreground: #0f172a;
+  --color-card: #ffffff;
+  --color-muted-bg: #f1f5fd;
+  --color-muted-text: #64748b;
+  --color-border: #e4ecfc;
+  --color-destructive: #dc2626;
+  --color-destructive-text: #991b1b;
+  --color-destructive-bg: #fef2f2;
+  --color-warning-text: #b45309;
+  --color-warning-bg: #fffbeb;
+  --color-warning-bg-strong: #fef3c7;
+  --color-sidebar: #0f172a;
+  --color-sidebar-hover: #1e293b;
+}
+
+@theme inline {
+  --color-primary: var(--color-primary);
+  --color-secondary: var(--color-secondary);
+  --color-success: var(--color-success);
+  --color-success-text: var(--color-success-text);
+  --color-success-bg: var(--color-success-bg);
+  --color-background: var(--color-background);
+  --color-foreground: var(--color-foreground);
+  --color-card: var(--color-card);
+  --color-muted-bg: var(--color-muted-bg);
+  --color-muted-text: var(--color-muted-text);
+  --color-border: var(--color-border);
+  --color-destructive: var(--color-destructive);
+  --color-destructive-text: var(--color-destructive-text);
+  --color-destructive-bg: var(--color-destructive-bg);
+  --color-warning-text: var(--color-warning-text);
+  --color-warning-bg: var(--color-warning-bg);
+  --color-warning-bg-strong: var(--color-warning-bg-strong);
+  --color-sidebar: var(--color-sidebar);
+  --color-sidebar-hover: var(--color-sidebar-hover);
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+}
+.sidebar-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.35);
+  border-radius: 8px;
+}
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Tarayıcı <input type="date"> alanının "gg.aa.yyyy" segmentlerini kendi iç
+ * (shadow DOM) satır yüksekliğiyle çizer. Standart metin kutularımızdaki
+ * py-2 + text-sm kombinasyonunun bıraktığı boşluk bu segmentler için (özellikle
+ * %100 dışındaki tarayıcı yakınlaştırma seviyelerinde) yetersiz kalıp alt
+ * kısmın kırpılmasına yol açabiliyor (bkz. Kurucu Paneli > Lisanslar > Lisans
+ * Tanımları > "Yeni Bitiş Tarihi"). Öznitelik seçicisi (type="date"), tekil
+ * Tailwind yardımcı sınıflarından (örn. .py-2) daha yüksek özgüllüğe sahip
+ * olduğundan tüm tarih alanlarına güvenli, tutarlı bir minimum yükseklik ve
+ * satır yüksekliği uygular — her bileşeni tek tek düzeltmek yerine. */
+input[type="date"] {
+  min-height: 2.75rem;
+  line-height: 1.6;
+  padding-top: 0.625rem;
+  padding-bottom: 0.625rem;
+}
