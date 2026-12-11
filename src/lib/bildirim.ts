@@ -112,17 +112,28 @@ async function sendCodeEmail(to: string, code: string, m: KodEpostasi): Promise<
 }
 
 /** @param no 10 haneli 5XXXXXXXXX biçiminde numara (bkz. normalizeTrMobile) */
-export async function sendVerificationSms(no: string, code: string): Promise<boolean> {
+export function sendVerificationSms(no: string, code: string): Promise<boolean> {
+  return sendOtpSms(no, `gelirler.net dogrulama kodunuz: ${code}. Kodu kimseyle paylasmayin.`);
+}
+
+/** @param no 10 haneli 5XXXXXXXXX biçiminde numara (bkz. normalizeTrMobile) */
+export function sendPasswordResetSms(no: string, code: string): Promise<boolean> {
+  return sendOtpSms(
+    no,
+    `gelirler.net sifre sifirlama kodunuz: ${code}. Bu islemi siz istemediyseniz dikkate almayin.`,
+  );
+}
+
+/** Netgsm OTP SMS. Mesaj en fazla 160 karakter; Türkçe karakter kodlama
+ * sorunlarını önlemek için ASCII. */
+async function sendOtpSms(no: string, msg: string): Promise<boolean> {
   if (!isSmsEnabled) return false;
-  // OTP mesajları en fazla 160 karakter; Türkçe karakter kodlama sorunlarını
-  // önlemek için ASCII.
-  const msg = `gelirler.net dogrulama kodunuz: ${code}. Kodu kimseyle paylasmayin.`;
   try {
     const auth = Buffer.from(`${NETGSM_USERCODE}:${NETGSM_PASSWORD}`).toString("base64");
     const res = await fetch("https://api.netgsm.com.tr/sms/rest/v2/otp", {
       method: "POST",
       headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ msgheader: NETGSM_MSGHEADER, msg, no }),
+      body: JSON.stringify({ msgheader: NETGSM_MSGHEADER, msg: msg.slice(0, 160), no }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     const data = (await res.json().catch(() => null)) as { code?: string; description?: string } | null;

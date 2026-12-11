@@ -4,9 +4,15 @@ import { randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { MAX_DENEME, MAX_GONDERIM, YENIDEN_GONDERIM_BEKLEME_SN } from "@/lib/kayit";
-import { getKayitByEmail } from "@/lib/kullanicilar-store";
+import { getKayitByEmail, getKayitlarByTelefon } from "@/lib/kullanicilar-store";
 import { createAdminClient, isSupabaseAdminConfigured } from "@/lib/supabase/admin";
-import { isEmailEnabled, sendPasswordResetEmail } from "@/lib/bildirim";
+import {
+  isEmailEnabled,
+  isSmsEnabled,
+  normalizeTrMobile,
+  sendPasswordResetEmail,
+  sendPasswordResetSms,
+} from "@/lib/bildirim";
 import { codeMatches, gonderimKaydet, gonderimSiniriAsildi } from "@/lib/kayit-store";
 import {
   artirTalepDeneme,
@@ -14,13 +20,15 @@ import {
   getTalep,
   silTalep,
   yenileTalepKodu,
+  type SifirlamaKanali,
 } from "@/lib/sifre-sifirlama-store";
 
 /**
- * "Şifremi unuttum" akışı:
- * 1. sifreSifirlamaBaslat: e-posta kayıtlıysa 6 haneli kod gönderilir.
- *    Kayıtlı değilse de AYNI ekran gösterilir — böylece bu sayfa, bir
- *    e-postanın sitede kayıtlı olup olmadığını öğrenmek için kullanılamaz.
+ * "Şifremi unuttum" akışı (e-posta veya SMS ile):
+ * 1. sifreSifirlamaBaslat: e-posta adresi / cep numarası kayıtlıysa 6 haneli
+ *    kod gönderilir. Kayıtlı değilse de AYNI ekran gösterilir — böylece bu
+ *    sayfa, bir adresin/numaranın sitede kayıtlı olup olmadığını öğrenmek
+ *    için kullanılamaz.
  * 2. sifreSifirlamaTamamla: kod doğruysa Supabase hesabının şifresi
  *    değiştirilir. Yanlış denemeler ve gönderimler kayıt akışındaki
  *    sınırlarla korunur.
@@ -32,15 +40,20 @@ const SECURE_COOKIE = process.env.NODE_ENV === "production";
 
 interface CerezVerisi {
   id: string;
-  email: string;
+  kanal: SifirlamaKanali;
+  /** Kodun gönderildiği e-posta adresi ya da cep numarası (ekranda maskeli gösterilir). */
+  hedef: string;
 }
 
 async function cerezOku(): Promise<CerezVerisi | null> {
   const raw = (await cookies()).get(SIFRE_COOKIE)?.value;
   if (!raw) return null;
   try {
-    const v = JSON.parse(raw) as CerezVerisi;
-    return typeof v.id === "string" && typeof v.email === "string" ? v : null;
+    const v = JSON.parse(raw) as Partial<CerezVerisi> & { email?: string };
+    if (typeof v.id !== "string") return null;
+    const kanal: SifirlamaKanali = v.kanal === "sms" ? "sms" : "email";
+    const hedef = typeof v.hedef === "string" ? v.hedef : typeof v.email === "string" ? v.email : "";
+    return hedef ? { id: v.id, kanal, hedef } : null;
   } catch {
     return null;
   }
@@ -71,39 +84,71 @@ function benzerBekleme() {
   return new Promise((r) => setTimeout(r, 300 + Math.random() * 400));
 }
 
+function kodGonder(kanal: SifirlamaKanali, hedef: string, kod: string): Promise<boolean> {
+  return kanal === "sms" ? sendPasswordResetSms(hedef, kod) : sendPasswordResetEmail(hedef, kod);
+}
+
 export async function sifreSifirlamaBaslat(formData: FormData) {
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
-    redirect("/sifremi-unuttum?error=gecersiz-email");
+  const kanal: SifirlamaKanali = formData.get("yontem") === "sms" ? "sms" : "email";
+  const geri = kanal === "sms" ? "/sifremi-unuttum?yontem=sms&error=" : "/sifremi-unuttum?error=";
+
+  let hedef: string;
+  if (kanal === "sms") {
+    if (!isSmsEnabled) redirect("/sifremi-unuttum?error=sms-kapali");
+    const telefon = normalizeTrMobile(String(formData.get("telefon") ?? ""));
+    if (!telefon) redirect(`${geri}gecersiz-telefon`);
+    hedef = telefon;
+  } else {
+    const email = String(formData.get("email") ?? "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      redirect(`${geri}gecersiz-email`);
+    }
+    if (!isEmailEnabled) redirect(`${geri}sunucu-yapilandirilmadi`);
+    hedef = email;
   }
-  if (!isSupabaseAdminConfigured || !isEmailEnabled) {
-    redirect("/sifremi-unuttum?error=sunucu-yapilandirilmadi");
-  }
+  if (!isSupabaseAdminConfigured) redirect(`${geri}sunucu-yapilandirilmadi`);
 
   const ip = await istemciIp();
-  if (await gonderimSiniriAsildi({ email, telefon: null, ip })) {
-    redirect("/sifremi-unuttum?error=cok-fazla-istek");
+  if (await gonderimSiniriAsildi({ email: hedef, telefon: null, ip })) {
+    redirect(`${geri}cok-fazla-istek`);
   }
 
-  const kayit = await getKayitByEmail(email);
+  // Hedefe ait hesabı bul.
+  let hesap: { authUserId: string; email: string } | null = null;
+  if (kanal === "sms") {
+    const kayitlar = await getKayitlarByTelefon(hedef);
+    if (kayitlar.length > 1) redirect(`${geri}birden-fazla-hesap`);
+    const k = kayitlar[0];
+    if (k?.authUserId) hesap = { authUserId: k.authUserId, email: k.email };
+  } else {
+    const k = await getKayitByEmail(hedef);
+    if (k?.authUserId) hesap = { authUserId: k.authUserId, email: k.email };
+  }
+
   let talepId: string;
-  if (kayit?.authUserId) {
-    const talep = await createTalep({ authUserId: kayit.authUserId, email, ip });
-    if (!talep) redirect("/sifremi-unuttum?error=gonderilemedi");
-    const gonderildi = await sendPasswordResetEmail(email, talep.kod);
-    await gonderimKaydet("email", email, ip).catch(() => undefined);
+  if (hesap) {
+    const talep = await createTalep({
+      authUserId: hesap.authUserId,
+      email: hesap.email,
+      kanal,
+      telefon: kanal === "sms" ? hedef : null,
+      ip,
+    });
+    if (!talep) redirect(`${geri}gonderilemedi`);
+    const gonderildi = await kodGonder(kanal, hedef, talep.kod);
+    await gonderimKaydet(kanal, hedef, ip).catch(() => undefined);
     if (!gonderildi) {
       await silTalep(talep.id);
-      redirect("/sifremi-unuttum?error=gonderilemedi");
+      redirect(`${geri}gonderilemedi`);
     }
     talepId = talep.id;
   } else {
-    await gonderimKaydet("email", email, ip).catch(() => undefined);
+    await gonderimKaydet(kanal, hedef, ip).catch(() => undefined);
     await benzerBekleme();
     talepId = randomUUID();
   }
 
-  await cerezYaz({ id: talepId, email });
+  await cerezYaz({ id: talepId, kanal, hedef });
   redirect("/sifremi-unuttum/kod");
 }
 
@@ -121,13 +166,14 @@ export async function sifreKoduYenidenGonder() {
   if (talep.gonderimSayisi >= MAX_GONDERIM) {
     redirect("/sifremi-unuttum/kod?error=gonderim-siniri");
   }
+  const hedef = talep.kanal === "sms" && talep.telefon ? talep.telefon : talep.email;
   const ip = await istemciIp();
-  if (await gonderimSiniriAsildi({ email: talep.email, telefon: null, ip })) {
+  if (await gonderimSiniriAsildi({ email: hedef, telefon: null, ip })) {
     redirect("/sifremi-unuttum/kod?error=cok-fazla-istek");
   }
   const kod = await yenileTalepKodu(talep);
-  const gonderildi = kod ? await sendPasswordResetEmail(talep.email, kod) : false;
-  await gonderimKaydet("email", talep.email, ip).catch(() => undefined);
+  const gonderildi = kod ? await kodGonder(talep.kanal, hedef, kod) : false;
+  await gonderimKaydet(talep.kanal, hedef, ip).catch(() => undefined);
   if (!gonderildi) redirect("/sifremi-unuttum/kod?error=gonderilemedi");
   redirect("/sifremi-unuttum/kod?yenilendi=1");
 }

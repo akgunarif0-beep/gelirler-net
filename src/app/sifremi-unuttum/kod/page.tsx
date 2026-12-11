@@ -22,6 +22,11 @@ function maskEmail(email: string) {
   return `${name.slice(0, 2)}${"*".repeat(Math.max(name.length - 2, 1))}@${domain}`;
 }
 
+function maskPhone(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  return digits.length < 4 ? phone : `0${digits.slice(0, 3)} *** ** ${digits.slice(-2)}`;
+}
+
 export default async function SifreKodPage({
   searchParams,
 }: {
@@ -29,13 +34,16 @@ export default async function SifreKodPage({
 }) {
   const { error, yenilendi, kalan } = await searchParams;
   const raw = (await cookies()).get("gn_sifre_sifirlama")?.value;
-  let email = "";
+  let hedef = "";
+  let sms = false;
   try {
-    email = raw ? String((JSON.parse(raw) as { email?: string }).email ?? "") : "";
+    const v = raw ? (JSON.parse(raw) as { kanal?: string; hedef?: string; email?: string }) : {};
+    sms = v.kanal === "sms";
+    hedef = String(v.hedef ?? v.email ?? "");
   } catch {
-    email = "";
+    hedef = "";
   }
-  if (!email) redirect("/sifremi-unuttum");
+  if (!hedef) redirect("/sifremi-unuttum");
 
   const kalanDeneme = Number(kalan);
   const hata =
@@ -54,7 +62,9 @@ export default async function SifreKodPage({
           </div>
           <h1 className="text-lg font-bold text-foreground">Yeni Şifre Belirle</h1>
           <p className="text-sm text-muted-text">
-            {maskEmail(email)} adresiyle kayıtlı bir hesap varsa, bu adrese 6 haneli bir kod gönderdik.
+            {sms
+              ? `${maskPhone(hedef)} numarasıyla kayıtlı bir hesap varsa, bu numaraya SMS ile 6 haneli bir kod gönderdik.`
+              : `${maskEmail(hedef)} adresiyle kayıtlı bir hesap varsa, bu adrese 6 haneli bir kod gönderdik.`}{" "}
             Kod {KOD_GECERLILIK_DK} dakika geçerlidir.
           </p>
         </div>
@@ -73,7 +83,7 @@ export default async function SifreKodPage({
 
         <form action={sifreSifirlamaTamamla} className="flex flex-col gap-3">
           <label className="flex flex-col gap-1.5 text-sm">
-            <span className="font-medium text-foreground">E-postadaki kod</span>
+            <span className="font-medium text-foreground">{sms ? "SMS ile gelen kod" : "E-postadaki kod"}</span>
             <input
               type="text"
               name="kod"
@@ -124,9 +134,9 @@ export default async function SifreKodPage({
           </button>
         </form>
         <p className="mt-3 text-center text-[11px] text-muted-text">
-          E-posta gelmediyse spam / gereksiz klasörünü de kontrol et.{" "}
-          <Link href="/sifremi-unuttum" className="text-primary hover:underline">
-            Farklı bir e-posta dene
+          {sms ? "SMS birkaç dakika içinde gelmezse kodu yeniden iste." : "E-posta gelmediyse spam / gereksiz klasörünü de kontrol et."}{" "}
+          <Link href={sms ? "/sifremi-unuttum?yontem=sms" : "/sifremi-unuttum"} className="text-primary hover:underline">
+            {sms ? "Farklı bir numara dene" : "Farklı bir e-posta dene"}
           </Link>
         </p>
       </div>

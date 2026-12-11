@@ -138,6 +138,27 @@ export async function getKayitByEmail(email: string): Promise<KullaniciKaydi | n
   }
 }
 
+/** SMS ile şifre sıfırlama için: bu cep numarasıyla kayıtlı hesaplar (en
+ * fazla 2 — birden fazlaysa çağıran taraf belirsizliği ele alır).
+ * @param telefon 5XXXXXXXXX biçiminde (bkz. normalizeTrMobile) */
+export async function getKayitlarByTelefon(telefon: string): Promise<KullaniciKaydi[]> {
+  if (!isSupabaseAdminConfigured) return [];
+  try {
+    const supabase = createAdminClient();
+    const { data, error } = await supabase
+      .from("kullanicilar")
+      .select(
+        "email, ad_soyad_unvan, rol, hesap_turu, vkn_tckn, vergi_dairesi, telefon, plan, trial_started_at, license_until, created_at, auth_user_id",
+      )
+      .eq("telefon", telefon)
+      .limit(2);
+    if (error || !data) return [];
+    return (data as KullaniciRow[]).map(mapRow);
+  } catch {
+    return [];
+  }
+}
+
 /** Kurucu Paneli > Kullanıcılar / Lisanslar bölümlerinin gerçek kayıtları
  * gösterebilmesi için — bkz. /api/kurucu/kayitlar. */
 export async function listKayitlar(): Promise<KullaniciKaydi[]> {

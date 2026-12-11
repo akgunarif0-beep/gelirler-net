@@ -8,10 +8,15 @@ import { hashCode, newCode } from "@/lib/kayit-store";
  * Kod, kayıt doğrulamasındaki gibi yalnızca HMAC özeti olarak saklanır.
  */
 
+export type SifirlamaKanali = "email" | "sms";
+
 export interface SifirlamaTalebi {
   id: string;
   authUserId: string;
   email: string;
+  kanal: SifirlamaKanali;
+  /** kanal "sms" ise kodun gönderildiği numara (5XXXXXXXXX) */
+  telefon: string | null;
   kodHash: string;
   denemeSayisi: number;
   gonderimSayisi: number;
@@ -23,6 +28,8 @@ interface Row {
   id: string;
   auth_user_id: string;
   email: string;
+  kanal: SifirlamaKanali;
+  telefon: string | null;
   kod_hash: string;
   deneme_sayisi: number;
   gonderim_sayisi: number;
@@ -30,7 +37,7 @@ interface Row {
   expires_at: string;
 }
 
-const COLUMNS = "id, auth_user_id, email, kod_hash, deneme_sayisi, gonderim_sayisi, son_gonderim_at, expires_at";
+const COLUMNS = "id, auth_user_id, email, kanal, telefon, kod_hash, deneme_sayisi, gonderim_sayisi, son_gonderim_at, expires_at";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function mapRow(r: Row): SifirlamaTalebi {
@@ -38,6 +45,8 @@ function mapRow(r: Row): SifirlamaTalebi {
     id: r.id,
     authUserId: r.auth_user_id,
     email: r.email,
+    kanal: r.kanal,
+    telefon: r.telefon,
     kodHash: r.kod_hash,
     denemeSayisi: r.deneme_sayisi,
     gonderimSayisi: r.gonderim_sayisi,
@@ -69,6 +78,8 @@ export async function getTalep(id: string | undefined): Promise<SifirlamaTalebi 
 export async function createTalep(input: {
   authUserId: string;
   email: string;
+  kanal: SifirlamaKanali;
+  telefon: string | null;
   ip: string | null;
 }): Promise<{ id: string; kod: string } | null> {
   const admin = createAdminClient();
@@ -79,6 +90,8 @@ export async function createTalep(input: {
     id,
     auth_user_id: input.authUserId,
     email: input.email,
+    kanal: input.kanal,
+    telefon: input.telefon,
     kod_hash: hashCode(id, kod),
     expires_at: expiryFromNow(),
     ip: input.ip,
