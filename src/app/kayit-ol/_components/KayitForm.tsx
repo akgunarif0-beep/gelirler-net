@@ -187,8 +187,7 @@ export function KayitForm() {
       </button>
 
       <p className="text-center text-[11px] leading-relaxed text-muted-text sm:col-span-2">
-        Kayıt olduğunda demo modunda bir e-posta ve SMS doğrulama kodu üretilir (bkz. bir sonraki
-        ekran) — gerçek bir e-posta/SMS sağlayıcısına bağlı değildir.
+        Kayıt olduğunda hesabını doğrulaman için e-posta adresine 6 haneli bir kod gönderilir.
       </p>
     </form>
   );
