@@ -89,7 +89,47 @@ async function sendCodeEmail(to: string, code: string, m: KodEpostasi): Promise<
     console.log(`[gelistirme] ${to} adresine e-posta kodu: ${code}`);
     return true;
   }
+  return resendGonder({ from: EMAIL_FROM, to: [to], subject, text, html });
+}
 
+const DESTEK_EMAIL_FROM = process.env.DESTEK_EMAIL_FROM || "gelirler.net Destek <destek@gelirler.net>";
+
+function escapeHtml(s: string) {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
+
+export interface BilgilendirmeEpostasi {
+  konu: string;
+  baslik: string;
+  /** Düz metin paragraflar — HTML'e kaçışlanarak eklenir. */
+  paragraflar: string[];
+  link: string;
+  linkMetni: string;
+}
+
+/** Destek talebi gibi bilgilendirme e-postaları (kod içermeyen). */
+export async function sendBilgilendirmeEmail(to: string | string[], m: BilgilendirmeEpostasi): Promise<boolean> {
+  const alicilar = Array.isArray(to) ? to : [to];
+  const text = `${m.baslik}\n\n${m.paragraflar.join("\n\n")}\n\n${m.linkMetni}: ${m.link}`;
+  if (!RESEND_API_KEY) {
+    if (IS_PRODUCTION) return false;
+    console.log(`[gelistirme] ${alicilar.join(", ")} adresine e-posta: ${m.konu}\n${text}`);
+    return true;
+  }
+  const html = `<!doctype html><html lang="tr"><body style="margin:0;background:#f5f7fb;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" style="max-width:520px;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px" cellpadding="0" cellspacing="0">
+<tr><td style="padding:28px">
+<p style="margin:0 0 16px;font-size:18px;font-weight:bold">gelirler.net</p>
+<p style="margin:0 0 14px;font-size:16px;font-weight:bold">${escapeHtml(m.baslik)}</p>
+${m.paragraflar.map((p) => `<p style="margin:0 0 12px;font-size:14px;line-height:1.5;white-space:pre-wrap">${escapeHtml(p)}</p>`).join("\n")}
+<p style="margin:20px 0 8px"><a href="${escapeHtml(m.link)}" style="display:inline-block;background:#1e40af;color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:11px 20px;border-radius:8px">${escapeHtml(m.linkMetni)}</a></p>
+<p style="margin:16px 0 0;font-size:12px;color:#64748b">Bu e-postayı yanıtlamayın; yanıtınızı panelinizdeki destek ekranından yazabilirsiniz.</p>
+</td></tr></table></td></tr></table></body></html>`;
+  return resendGonder({ from: DESTEK_EMAIL_FROM, to: alicilar, subject: m.konu, text, html });
+}
+
+async function resendGonder(payload: { from: string; to: string[]; subject: string; text: string; html: string }) {
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -97,7 +137,7 @@ async function sendCodeEmail(to: string, code: string, m: KodEpostasi): Promise<
         Authorization: `Bearer ${RESEND_API_KEY}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ from: EMAIL_FROM, to: [to], subject, text, html }),
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!res.ok) {

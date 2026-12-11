@@ -5,6 +5,7 @@ import { KURUCU_NAV } from "@/lib/nav-config";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { KurucuStoreProvider } from "@/lib/kurucu-store";
 import { YENI_KAYIT_COOKIE, type YeniKayitKaydi } from "@/lib/kayit";
+import { isDestekConfigured, listTumTalepler } from "@/lib/destek-store";
 
 export default async function KurucuLayout({
   children,
@@ -27,8 +28,18 @@ export default async function KurucuLayout({
     yeniKayitlar = [];
   }
 
+  const gercekSupportTickets = isDestekConfigured
+    ? (await listTumTalepler()).map((t) => ({
+        id: t.kod,
+        subject: t.konu,
+        office: t.musteriAd ?? t.musteriEmail,
+        priority: t.oncelik,
+        status: t.durum,
+      }))
+    : undefined;
+
   return (
-    <KurucuStoreProvider initialYeniKayitlar={yeniKayitlar}>
+    <KurucuStoreProvider initialYeniKayitlar={yeniKayitlar} gercekSupportTickets={gercekSupportTickets}>
       <PanelShell panel={KURUCU_NAV} session={session}>
         {children}
       </PanelShell>

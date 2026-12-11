@@ -35,8 +35,10 @@ const MUKELLEF_GENERIC_SLUGS = new Set(GENERIC_CATEGORY_SLUGS);
 
 export default async function MukellefPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug?: string[] }>;
+  searchParams: Promise<{ talep?: string | string[] }>;
 }) {
   const { slug = [] } = await params;
   const session = await getSession();
@@ -203,8 +205,10 @@ export default async function MukellefPage({
       return <DanismanimSection />;
     case "sgk-bildirgelerim":
       return <SgkSection />;
-    case "destek":
-      return <DestekSection />;
+    case "destek": {
+      const { talep } = await searchParams;
+      return <DestekSection session={session} talep={Array.isArray(talep) ? talep[0] : talep} />;
+    }
     case "paketler":
       return <PaketlerSection />;
     case "e-belge-kontor":

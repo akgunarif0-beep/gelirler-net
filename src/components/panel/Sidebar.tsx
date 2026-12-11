@@ -45,8 +45,9 @@ export function Sidebar({ role }: { role: RoleSlug }) {
   } else if (role === "mukellef" && mukellefStore) {
     categories = panel.categories.map((category) => {
       if (category.slug === "destek") {
+        // Destek ekibinin yanıtladığı, müşterinin okuması beklenen talepler
         const n = mukellefStore.destekTicketleri.filter(
-          (t) => t.status !== "Kapalı",
+          (t) => t.status === "Cevaplandı",
         ).length;
         return {
           ...category,

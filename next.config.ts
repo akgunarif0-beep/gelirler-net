@@ -1,6 +1,13 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  experimental: {
+    // Destek taleplerine eklenen dosyalar (mesaj başına en fazla 20 MB, bkz.
+    // src/lib/destek.ts) Server Action ile gönderildiği için varsayılan 1 MB
+    // (Server Action) ve 10 MB (proxy) gövde sınırları yükseltilir.
+    serverActions: { bodySizeLimit: "25mb" },
+    proxyClientMaxBodySize: "25mb",
+  },
   // Temel güvenlik başlıkları: clickjacking (X-Frame-Options), MIME-sniffing
   // (X-Content-Type-Options), yönlendirici sızıntısı (Referrer-Policy) ve
   // tarayıcı özelliklerinin izinsiz kullanımına (Permissions-Policy) karşı.

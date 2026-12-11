@@ -40,6 +40,7 @@ const STATUS_TONE: Record<string, Tone> = {
   "bekliyor": "warning",
   "beklemede": "warning",
   "yanıtlandı": "info",
+  "cevaplandı": "success",
   "kabul edildi": "success",
   "onaylandı": "success",
   "faturalandı": "info",

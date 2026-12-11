@@ -29,8 +29,10 @@ const FIRST_ITEM: Record<string, string> = Object.fromEntries(
 
 export default async function KurucuPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug?: string[] }>;
+  searchParams: Promise<{ talep?: string | string[] }>;
 }) {
   const { slug = [] } = await params;
   const session = await getSession();
@@ -57,8 +59,10 @@ export default async function KurucuPage({
       return <SectorsSection activeSlug={item} />;
     case "market-yonetimi":
       return <MarketManagementSection />;
-    case "destek":
-      return <SupportSection />;
+    case "destek": {
+      const { talep } = await searchParams;
+      return <SupportSection talep={Array.isArray(talep) ? talep[0] : talep} />;
+    }
     case "raporlar":
       return <ReportsSection />;
     case "ayarlar":

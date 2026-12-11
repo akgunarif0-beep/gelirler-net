@@ -379,8 +379,12 @@ export function useKurucuStore() {
 export function KurucuStoreProvider({
   children,
   initialYeniKayitlar = [],
+  gercekSupportTickets,
 }: {
   children: React.ReactNode;
+  /** Veritabanındaki gerçek destek talepleri (bkz. src/app/kurucu/layout.tsx);
+   * verilirse demo talepler yerine kullanılır. */
+  gercekSupportTickets?: SupportTicket[];
   /** /kayit-ol akışında e-posta+SMS doğrulaması tamamlanan hesaplar — bkz.
    * src/app/kurucu/layout.tsx (gn_yeni_kayitlar cookie'sinden okunur) ve
    * src/app/actions/kayit.ts (verifyRegistration). Bu, plain bir mock-data
@@ -400,8 +404,13 @@ export function KurucuStoreProvider({
     Record<KurucuUserBucket, KurucuUserRow[]>
   >(initialKurucuUsers);
   const [supportTickets, setSupportTickets] = useState<SupportTicket[]>(
-    initialSupportTickets,
+    gercekSupportTickets ?? initialSupportTickets,
   );
+  const [supportKaynak, setSupportKaynak] = useState(gercekSupportTickets);
+  if (gercekSupportTickets !== supportKaynak) {
+    setSupportKaynak(gercekSupportTickets);
+    if (gercekSupportTickets) setSupportTickets(gercekSupportTickets);
+  }
   const [recentSignups, setRecentSignups] = useState<RecentSignup[]>(() => [
     ...initialYeniKayitlar,
     ...initialRecentSignups,

@@ -131,7 +131,8 @@ export function MukellefHeader({
   const [addTarget, setAddTarget] = useState(QUICK_ADD_TARGETS[0]?.href ?? "");
 
   const reminders = store?.reminders ?? [];
-  const openTicketsList = store?.destekTicketleri.filter((t) => t.status !== "Kapalı") ?? [];
+  // Destek ekibinin yanıt verdiği (müşterinin okuması beklenen) talepler
+  const openTicketsList = store?.destekTicketleri.filter((t) => t.status === "Cevaplandı") ?? [];
   const openTickets = openTicketsList.length;
   const ebelgeKontorKalan = store?.getKontorBalance("efatura-kontor") ?? 0;
   const yeniSiparisler = (store?.eticaretSiparisleri ?? []).filter((s) => s.durum === "Yeni");
@@ -231,7 +232,7 @@ export function MukellefHeader({
                 {openTicketsList.length > 0 ? (
                   <div className="mb-1.5 flex flex-col gap-1">
                     <span className="px-1 text-[10.5px] font-bold uppercase tracking-wide text-muted-text">
-                      Destek Talepleri
+                      Destek Yanıtları
                     </span>
                     {openTicketsList.slice(0, 3).map((t) => (
                       <button
@@ -239,7 +240,7 @@ export function MukellefHeader({
                         type="button"
                         onClick={() => {
                           setNotifOpen(false);
-                          router.push(`/mukellef/destek?ticket=${t.id}`);
+                          router.push(`/mukellef/destek?talep=${t.id}`);
                         }}
                         className="flex items-center gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-muted-bg"
                       >
@@ -252,7 +253,7 @@ export function MukellefHeader({
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-[12.5px] font-semibold text-foreground">{t.subject}</div>
                           <div className="truncate text-[11px] text-muted-text">
-                            {t.id} · {t.status}
+                            {t.id} · Yanıt geldi
                           </div>
                         </div>
                       </button>
@@ -266,7 +267,7 @@ export function MukellefHeader({
                         }}
                         className="px-2 py-1 text-left text-[11px] font-semibold text-primary hover:underline"
                       >
-                        +{openTicketsList.length - 3} açık talep daha — tümünü gör
+                        +{openTicketsList.length - 3} yanıtlanan talep daha — tümünü gör
                       </button>
                     ) : null}
                   </div>

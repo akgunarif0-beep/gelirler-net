@@ -40,3 +40,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# yedek şifreleme anahtarları asla depoya girmemeli
+gelirler-yedek-anahtari*.txt
+*.age-key

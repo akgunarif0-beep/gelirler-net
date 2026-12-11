@@ -679,10 +679,24 @@ export function useMukellefStore() {
   return useContext(MukellefStoreContext);
 }
 
-export function MukellefStoreProvider({ children }: { children: React.ReactNode }) {
+export function MukellefStoreProvider({
+  children,
+  gercekDestekTicketleri,
+}: {
+  children: React.ReactNode;
+  /** Veritabanındaki gerçek destek talepleri (bkz. src/app/mukellef/layout.tsx).
+   * Verilirse demo talepler yerine bunlar kullanılır; sayfa yenilendikçe
+   * (ör. talep oluşturma / yanıt sonrası) güncel liste buraya tekrar gelir. */
+  gercekDestekTicketleri?: DestekTicket[];
+}) {
   const [destekTicketleri, setDestekTicketleri] = useState<DestekTicket[]>(
-    initialDestekTicketleri,
+    gercekDestekTicketleri ?? initialDestekTicketleri,
   );
+  const [destekKaynak, setDestekKaynak] = useState(gercekDestekTicketleri);
+  if (gercekDestekTicketleri !== destekKaynak) {
+    setDestekKaynak(gercekDestekTicketleri);
+    if (gercekDestekTicketleri) setDestekTicketleri(gercekDestekTicketleri);
+  }
   const [reminders, setReminders] = useState<Reminder[]>(DEFAULT_REMINDERS);
   const [documentRows, setDocumentRows] = useState<Record<string, Record<string, string>[]>>({});
   const [extraRows, setExtraRows] = useState<Record<string, Record<string, string>[]>>({});
