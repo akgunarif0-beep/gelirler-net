@@ -21,7 +21,9 @@ import {
   MESAJ_MAX_UZUNLUK,
   formatTarih,
   formatTarihSaat,
+  destekYolu,
   type DestekMesaji,
+  type DestekPaneli,
   type DestekTalebi,
 } from "@/lib/destek";
 import { cn } from "@/lib/utils";
@@ -43,11 +45,13 @@ const inputClass =
   "rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
 
 export function DestekPanel({
+  panel,
   talepler,
   secili,
   mesajlar,
   yapilandirildi,
 }: {
+  panel: DestekPaneli;
   talepler: DestekTalebi[];
   secili: DestekTalebi | null;
   mesajlar: DestekMesaji[];
@@ -102,7 +106,7 @@ export function DestekPanel({
             rows={rows}
             rowKey={(row) => row.id}
             activeRowKey={secili?.id}
-            onRowClick={(row) => router.push(`/mukellef/destek?talep=${row.kod}`, { scroll: false })}
+            onRowClick={(row) => router.push(`${destekYolu(panel)}?talep=${row.kod}`, { scroll: false })}
             emptyMessage="Henüz destek talebiniz yok. Sağ üstteki “Yeni Talep Oluştur” ile ilk talebinizi açabilirsiniz."
           />
         </div>

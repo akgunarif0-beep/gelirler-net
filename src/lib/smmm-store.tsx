@@ -241,6 +241,7 @@ function buildDefaultMukellefListesi(): Mukellef[] {
 }
 
 interface SmmmStoreValue {
+  destekCevaplananSayisi: number;
   /** Mükelleflerim tablosunda gösterilen ve düzenlenebilen liste; İletişim
    * Merkezi'nde alıcı seçimi için de aynı liste kullanılır. */
   mukellefListesi: Mukellef[];
@@ -290,7 +291,15 @@ export function useSmmmStore() {
   return useContext(SmmmStoreContext);
 }
 
-export function SmmmStoreProvider({ children }: { children: React.ReactNode }) {
+export function SmmmStoreProvider({
+  children,
+  destekCevaplananSayisi = 0,
+}: {
+  children: React.ReactNode;
+  /** Destek ekibinin yanıtladığı, müşterinin okuması beklenen talep sayısı
+   * (bkz. src/app/smmm/layout.tsx) — menüdeki "Destek" rozeti için. */
+  destekCevaplananSayisi?: number;
+}) {
   const [mukellefListesi, setMukellefListesi] = useState<Mukellef[]>(buildDefaultMukellefListesi);
   const [gonderimSablonlari, setGonderimSablonlari] = useState<MesajSablonu[]>(DEFAULT_SABLONLAR);
   const [gonderimGecmisi, setGonderimGecmisi] = useState<GonderimKaydi[]>([]);
@@ -436,6 +445,7 @@ export function SmmmStoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value: SmmmStoreValue = {
+    destekCevaplananSayisi,
     mukellefListesi,
     updateMukellef,
     gonderimSablonlari,

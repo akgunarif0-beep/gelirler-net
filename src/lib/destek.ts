@@ -16,6 +16,24 @@ export const DESTEK_KATEGORILERI = [
 
 export const DESTEK_ONCELIKLERI = ["Düşük", "Orta", "Yüksek"] as const;
 
+/** Talebin açıldığı müşteri paneli — e-postalardaki bağlantılar ve yönetici
+ * ekranındaki "Panel" sütunu buna göre belirlenir. */
+export const DESTEK_PANELLERI = ["mukellef", "smmm"] as const;
+export type DestekPaneli = (typeof DESTEK_PANELLERI)[number];
+export const DESTEK_PANEL_ADLARI: Record<DestekPaneli, string> = {
+  mukellef: "Mükellef",
+  smmm: "SMMM",
+};
+
+export function isDestekPaneli(v: string): v is DestekPaneli {
+  return (DESTEK_PANELLERI as readonly string[]).includes(v);
+}
+
+/** Müşterinin destek sayfası, ör. "/smmm/destek" */
+export function destekYolu(panel: DestekPaneli) {
+  return `/${panel}/destek`;
+}
+
 /**
  * Açık        — müşteri talep açtı ya da yanıt yazdı, destek ekibinin cevabı bekleniyor
  * İşlemde     — destek ekibi talebi üzerine aldı
@@ -35,6 +53,7 @@ export interface DestekTalebi {
   kod: string;
   musteriEmail: string;
   musteriAd: string | null;
+  panel: DestekPaneli;
   konu: string;
   kategori: string;
   oncelik: DestekOncelik;

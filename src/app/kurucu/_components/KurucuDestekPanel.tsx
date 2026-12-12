@@ -10,6 +10,7 @@ import { HataKutusu, MesajAkisi, YanitFormu } from "@/components/destek/DestekOr
 import { destekDurumGuncelle, destekYoneticiYaniti } from "@/app/actions/destek";
 import {
   DESTEK_DURUMLARI,
+  DESTEK_PANEL_ADLARI,
   formatTarih,
   formatTarihSaat,
   type DestekMesaji,
@@ -55,6 +56,7 @@ export function KurucuDestekPanel({
       kod: t.kod,
       konu: t.konu,
       musteri: t.musteriAd ?? t.musteriEmail,
+      panel: DESTEK_PANEL_ADLARI[t.panel],
       kategori: t.kategori,
       oncelik: t.oncelik,
       guncelleme: formatTarih(t.updatedAt),
@@ -96,6 +98,7 @@ export function KurucuDestekPanel({
               { key: "kod", label: "Talep No" },
               { key: "konu", label: "Konu" },
               { key: "musteri", label: "Müşteri" },
+              { key: "panel", label: "Panel" },
               { key: "oncelik", label: "Öncelik" },
               { key: "guncelleme", label: "Son İşlem" },
               { key: "Durum", label: "Durum" },
@@ -131,6 +134,8 @@ export function KurucuDestekPanel({
                       {secili.musteriEmail}
                     </a>
                   </dd>
+                  <dt className="text-muted-text">Panel</dt>
+                  <dd className="text-foreground">{DESTEK_PANEL_ADLARI[secili.panel]}</dd>
                   <dt className="text-muted-text">Kategori</dt>
                   <dd className="text-foreground">{secili.kategori}</dd>
                   <dt className="text-muted-text">Öncelik</dt>

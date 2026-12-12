@@ -10,6 +10,7 @@ import {
   type DestekEki,
   type DestekMesaji,
   type DestekOncelik,
+  type DestekPaneli,
   type DestekTalebi,
 } from "@/lib/destek";
 
@@ -33,6 +34,7 @@ interface TalepRow {
   no: number;
   musteri_email: string;
   musteri_ad: string | null;
+  panel: DestekPaneli;
   konu: string;
   kategori: string;
   oncelik: DestekOncelik;
@@ -43,7 +45,7 @@ interface TalepRow {
 }
 
 const TALEP_COLUMNS =
-  "id, no, musteri_email, musteri_ad, konu, kategori, oncelik, durum, created_at, updated_at, kapatildi_at";
+  "id, no, musteri_email, musteri_ad, panel, konu, kategori, oncelik, durum, created_at, updated_at, kapatildi_at";
 
 function mapTalep(r: TalepRow): DestekTalebi {
   return {
@@ -52,6 +54,7 @@ function mapTalep(r: TalepRow): DestekTalebi {
     kod: talepKodu(r.no),
     musteriEmail: r.musteri_email,
     musteriAd: r.musteri_ad,
+    panel: r.panel,
     konu: r.konu,
     kategori: r.kategori,
     oncelik: r.oncelik,
@@ -62,12 +65,16 @@ function mapTalep(r: TalepRow): DestekTalebi {
   };
 }
 
-export const listTaleplerByMusteri = cache(async function listTaleplerByMusteri(email: string): Promise<DestekTalebi[]> {
+export const listTaleplerByMusteri = cache(async function listTaleplerByMusteri(
+  email: string,
+  panel: DestekPaneli,
+): Promise<DestekTalebi[]> {
   if (!isDestekConfigured) return [];
   const { data, error } = await createAdminClient()
     .from("destek_talepleri")
     .select(TALEP_COLUMNS)
     .eq("musteri_email", email.toLowerCase())
+    .eq("panel", panel)
     .order("updated_at", { ascending: false })
     .limit(200);
   if (error) {
@@ -163,6 +170,7 @@ export async function getMesajlar(talepId: string): Promise<DestekMesaji[]> {
 export async function createTalep(input: {
   musteriEmail: string;
   musteriAd: string | null;
+  panel: DestekPaneli;
   konu: string;
   kategori: string;
   oncelik: DestekOncelik;
@@ -172,6 +180,7 @@ export async function createTalep(input: {
     .insert({
       musteri_email: input.musteriEmail.toLowerCase(),
       musteri_ad: input.musteriAd,
+      panel: input.panel,
       konu: input.konu,
       kategori: input.kategori,
       oncelik: input.oncelik,

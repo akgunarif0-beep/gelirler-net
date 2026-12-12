@@ -23,8 +23,10 @@ const smmmNavLookup = flattenNav(SMMM_NAV);
 
 export default async function SmmmPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug?: string[] }>;
+  searchParams: Promise<{ talep?: string | string[] }>;
 }) {
   const { slug = [] } = await params;
   const session = await getSession();
@@ -74,8 +76,10 @@ export default async function SmmmPage({
       return <SettingsSection activeSlug={item} />;
     case "iletisim-merkezi":
       return <IletisimMerkeziSection activeSlug={item} />;
-    case "destek":
-      return <DestekSection />;
+    case "destek": {
+      const { talep } = await searchParams;
+      return <DestekSection session={session} talep={Array.isArray(talep) ? talep[0] : talep} />;
+    }
     case "uzmana-sor":
       return <UzmanaSorSection />;
     case "oneriler":

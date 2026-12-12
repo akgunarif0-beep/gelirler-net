@@ -9,9 +9,13 @@ import { sendBilgilendirmeEmail } from "@/lib/bildirim";
 import {
   DESTEK_DURUMLARI,
   DESTEK_KATEGORILERI,
+  DESTEK_PANEL_ADLARI,
   DESTEK_ONCELIKLERI,
   MESAJ_MAX_UZUNLUK,
+  destekYolu,
+  isDestekPaneli,
   type DestekDurum,
+  type DestekPaneli,
   type DestekOncelik,
   type DestekTalebi,
 } from "@/lib/destek";
@@ -30,7 +34,6 @@ import {
 
 export type DestekFormDurumu = { ok: boolean; hata?: string; zaman?: number };
 
-const MUSTERI_YOLU = "/mukellef/destek";
 const YONETICI_YOLU = "/kurucu/destek";
 const DESTEK_EKIBI_AD = "gelirler.net Destek Ekibi";
 const MAX_TALEP_SAATLIK = 10;
@@ -54,10 +57,12 @@ function hata(kod: string): DestekFormDurumu {
   return { ok: false, hata: kod, zaman: Date.now() };
 }
 
-async function musteriOturumu(): Promise<Session | null> {
+/** Destek talebi açabilen müşteri panelleri (mükellef, SMMM). Kurucu bir
+ * müşteri panelini önizlerken de o panelin adına talep açabilir. */
+async function musteriOturumu(): Promise<{ session: Session; panel: DestekPaneli } | null> {
   const s = await getSession();
-  if (!s || s.role === "kurucu") return null;
-  return s;
+  if (!s || !isDestekPaneli(s.role)) return null;
+  return { session: s, panel: s.role };
 }
 
 async function yoneticiOturumu(): Promise<Session | null> {
@@ -71,7 +76,7 @@ function dosyalariAl(formData: FormData): File[] {
 }
 
 function musteriLinki(t: DestekTalebi) {
-  return `${siteUrl()}${MUSTERI_YOLU}?talep=${t.kod}`;
+  return `${siteUrl()}${destekYolu(t.panel)}?talep=${t.kod}`;
 }
 
 function yoneticiLinki(t: DestekTalebi) {
@@ -93,8 +98,9 @@ function epostaGonderSonra(fn: () => Promise<unknown>) {
 /* ------------------------------------------------------------------ */
 
 export async function destekTalebiOlustur(_: DestekFormDurumu, formData: FormData): Promise<DestekFormDurumu> {
-  const session = await musteriOturumu();
-  if (!session) return hata("oturum");
+  const oturum = await musteriOturumu();
+  if (!oturum) return hata("oturum");
+  const { session, panel } = oturum;
   if (!isDestekConfigured) return hata("sunucu");
 
   const konu = String(formData.get("konu") ?? "").trim();
@@ -117,7 +123,7 @@ export async function destekTalebiOlustur(_: DestekFormDurumu, formData: FormDat
   const kayit = await getKayitByEmail(session.email).catch(() => null);
   const musteriAd = kayit?.adSoyadUnvan ?? session.name;
 
-  const talep = await createTalep({ musteriEmail: session.email, musteriAd, konu, kategori, oncelik });
+  const talep = await createTalep({ musteriEmail: session.email, musteriAd, panel, konu, kategori, oncelik });
   if (!talep) return hata("sunucu");
 
   const mesajId = await addMesaj({ talepId: talep.id, gonderen: "musteri", gonderenAd: musteriAd, mesaj });
@@ -144,7 +150,7 @@ export async function destekTalebiOlustur(_: DestekFormDurumu, formData: FormDat
         baslik: `Yeni destek talebi: ${talep.kod}`,
         paragraflar: [
           `Müşteri: ${musteriAd} (${session.email})`,
-          `Kategori: ${talep.kategori} · Öncelik: ${talep.oncelik}`,
+          `Panel: ${DESTEK_PANEL_ADLARI[talep.panel]} · Kategori: ${talep.kategori} · Öncelik: ${talep.oncelik}`,
           `Konu: ${talep.konu}`,
         ],
         link: yoneticiLinki(talep),
@@ -153,18 +159,19 @@ export async function destekTalebiOlustur(_: DestekFormDurumu, formData: FormDat
     }
   });
 
-  revalidatePath(MUSTERI_YOLU);
+  revalidatePath(destekYolu(panel));
   revalidatePath(YONETICI_YOLU);
-  redirect(`${MUSTERI_YOLU}?talep=${talep.kod}`);
+  redirect(`${destekYolu(panel)}?talep=${talep.kod}`);
 }
 
 export async function destekTalebineYanitYaz(_: DestekFormDurumu, formData: FormData): Promise<DestekFormDurumu> {
-  const session = await musteriOturumu();
-  if (!session) return hata("oturum");
+  const oturum = await musteriOturumu();
+  if (!oturum) return hata("oturum");
+  const { session, panel } = oturum;
   if (!isDestekConfigured) return hata("sunucu");
 
   const talep = await getTalepById(String(formData.get("talepId") ?? ""));
-  if (!talep || talep.musteriEmail !== session.email.toLowerCase()) return hata("bulunamadi");
+  if (!talep || talep.musteriEmail !== session.email.toLowerCase() || talep.panel !== panel) return hata("bulunamadi");
   if (talep.durum === "Kapalı") return hata("talep-kapali");
 
   const mesaj = String(formData.get("mesaj") ?? "").trim();
@@ -202,7 +209,7 @@ export async function destekTalebineYanitYaz(_: DestekFormDurumu, formData: Form
     );
   }
 
-  revalidatePath(MUSTERI_YOLU);
+  revalidatePath(destekYolu(talep.panel));
   revalidatePath(YONETICI_YOLU);
   return { ok: true, zaman: Date.now() };
 }
@@ -276,7 +283,7 @@ export async function destekYoneticiYaniti(_: DestekFormDurumu, formData: FormDa
     }),
   );
 
-  revalidatePath(MUSTERI_YOLU);
+  revalidatePath(destekYolu(talep.panel));
   revalidatePath(YONETICI_YOLU);
   return { ok: true, zaman: Date.now() };
 }
@@ -295,7 +302,7 @@ export async function destekDurumGuncelle(_: DestekFormDurumu, formData: FormDat
   if (!(await setDurum(talep.id, durum))) return hata("sunucu");
   durumEpostasiGonder(talep, durum);
 
-  revalidatePath(MUSTERI_YOLU);
+  revalidatePath(destekYolu(talep.panel));
   revalidatePath(YONETICI_YOLU);
   return { ok: true, zaman: Date.now() };
 }

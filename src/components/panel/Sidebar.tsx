@@ -59,6 +59,13 @@ export function Sidebar({ role }: { role: RoleSlug }) {
     });
   } else if (role === "smmm" && smmmStore) {
     categories = panel.categories.map((category) => {
+      if (category.slug === "destek") {
+        const n = smmmStore.destekCevaplananSayisi;
+        return {
+          ...category,
+          badge: n > 0 ? { label: String(n), tone: "destructive" as const } : undefined,
+        };
+      }
       if (category.slug === "iletisim-merkezi") {
         const n = smmmStore.zamanlanmisGonderimler.filter((z) => z.durum === "Bekliyor").length;
         return {

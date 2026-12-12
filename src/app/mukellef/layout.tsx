@@ -23,7 +23,7 @@ export default async function MukellefLayout({
 
   // Sidebar/üst bar sayaçları için gerçek destek talepleri
   const gercekDestekTicketleri = isDestekConfigured
-    ? (await listTaleplerByMusteri(session.email)).map((t) => ({
+    ? (await listTaleplerByMusteri(session.email, "mukellef")).map((t) => ({
         id: t.kod,
         subject: t.konu,
         priority: t.oncelik,
