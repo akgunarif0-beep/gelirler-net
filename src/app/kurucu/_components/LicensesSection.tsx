@@ -268,7 +268,7 @@ export function LicensesSection({ activeSlug }: { activeSlug?: string }) {
                 : "Yeni bitiş tarihini seçerek lisansı uzatabilirsiniz."}
               {uzatHedefi.email ? (
                 <span className="mt-1 block text-xs">
-                  {uzatHedefi.email} · Müşterinin panelinde en geç 5 dakika içinde güncellenir.
+                  {uzatHedefi.email} · Müşterinin panelinde en geç 1 dakika içinde (sayfa yenilenince) güncellenir.
                 </span>
               ) : (
                 <span className="mt-1 block text-xs">Bu satır demo verisidir; değişiklik kaydedilmez.</span>

@@ -8,7 +8,7 @@ const PLANLAR = new Set(["Başlangıç", "Profesyonel", "Kurumsal"]);
 /**
  * Kurucu Paneli > Lisanslar > "Uzat": gerçek bir hesabın lisans bitiş
  * tarihini veritabanına yazar. Müşterinin panelindeki lisans rozeti en geç
- * 5 dakika içinde güncellenir (bkz. src/proxy.ts lisans eşitlemesi).
+ * 1 dakika içinde güncellenir (bkz. src/proxy.ts lisans eşitlemesi).
  *
  * @param bitis "YYYY-MM-DD" — o günün sonuna (İstanbul saati) kadar geçerli
  */

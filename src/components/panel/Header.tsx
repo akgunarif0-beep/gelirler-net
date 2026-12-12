@@ -6,6 +6,14 @@ import { logout } from "@/app/actions/auth";
 
 function LisansRozeti({ session }: { session: Session }) {
   if (session.role === "kurucu") return null;
+  if (session.isKurucu) {
+    // Yönetici bir müşteri panelini önizliyor — gerçek bir müşteri lisansı yok.
+    return (
+      <span className="flex items-center gap-1.5 rounded-full bg-muted-bg px-3 py-1.5 text-xs font-semibold text-muted-text">
+        Yönetici önizlemesi
+      </span>
+    );
+  }
   const lisans = getLisansDurumu(session);
 
   if (lisans.durum === "lisansli") {

@@ -11,9 +11,9 @@ import { getKayitByEmail } from "@/lib/kullanicilar-store";
 
 /** Lisans/deneme bilgisi çerezlerde tutulur (bkz. login()). Yönetici bir
  * lisansı uzattığında müşterinin tekrar giriş yapmasına gerek kalmasın diye,
- * bu bilgiler en fazla 5 dakikada bir veritabanından tazelenir. */
+ * bu bilgiler en fazla 1 dakikada bir veritabanından tazelenir. */
 const LISANS_SYNC_COOKIE = "gn_lisans_sync";
-const LISANS_SYNC_SN = 5 * 60;
+const LISANS_SYNC_SN = 60;
 const BIR_YIL_SN = 60 * 60 * 24 * 365;
 
 const PROTECTED_PREFIXES = [
