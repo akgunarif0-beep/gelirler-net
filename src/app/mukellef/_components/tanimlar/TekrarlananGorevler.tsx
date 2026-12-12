@@ -5,7 +5,7 @@ import { Plus, Repeat, Search, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
-import { useMukellefStore } from "@/lib/mukellef-store";
+import { useMukellefStore, useKaliciDurum } from "@/lib/mukellef-store";
 import { inputClass, primaryButtonClass } from "./shared";
 
 interface TekrarGorev {
@@ -27,7 +27,7 @@ const DEFAULT_GOREVLER: TekrarGorev[] = [
 
 export function TekrarlananGorevler() {
   const store = useMukellefStore();
-  const [gorevler, setGorevler] = useState<TekrarGorev[]>(DEFAULT_GOREVLER);
+  const [gorevler, setGorevler] = useKaliciDurum<TekrarGorev[]>("tanimlar/tekrarlanan-gorevler", DEFAULT_GOREVLER, []);
   const [query, setQuery] = useState("");
   const [siklikFiltre, setSiklikFiltre] = useState("Tümü");
   const [createOpen, setCreateOpen] = useState(false);

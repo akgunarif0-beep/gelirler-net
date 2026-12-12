@@ -81,6 +81,16 @@ export function sendPasswordResetEmail(to: string, code: string): Promise<boolea
   });
 }
 
+export function sendIcerikSifirlamaEmail(to: string, code: string): Promise<boolean> {
+  return sendCodeEmail(to, code, {
+    konu: "gelirler.net içerik sıfırlama onay kodunuz",
+    aciklama:
+      "Panelinizdeki tüm verileri (faturalar, cariler, irsaliyeler, hatırlatıcılar, ayarlar vb.) kalıcı olarak silmek için onay kodunuz:",
+    dipnot:
+      "Kod 10 dakika geçerlidir. Bu işlemi siz başlatmadıysanız kodu kimseyle paylaşmayın ve şifrenizi değiştirin.",
+  });
+}
+
 async function sendCodeEmail(to: string, code: string, m: KodEpostasi): Promise<boolean> {
   const { subject, text, html } = kodEpostasiOlustur(code, m);
 
@@ -161,6 +171,13 @@ export function sendPasswordResetSms(no: string, code: string): Promise<boolean>
   return sendOtpSms(
     no,
     `gelirler.net sifre sifirlama kodunuz: ${code}. Bu islemi siz istemediyseniz dikkate almayin.`,
+  );
+}
+
+export function sendIcerikSifirlamaSms(no: string, code: string): Promise<boolean> {
+  return sendOtpSms(
+    no,
+    `gelirler.net icerik sifirlama onay kodunuz: ${code}. Tum panel verileriniz silinecek. Siz istemediyseniz paylasmayin.`,
   );
 }
 

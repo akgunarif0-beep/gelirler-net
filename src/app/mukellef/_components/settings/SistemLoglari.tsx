@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { genericModuleRows } from "@/lib/mock-data";
+import { useDemoIcerik } from "@/lib/mukellef-store";
 
 const KULLANICI_TIPLERI = ["Yönetici", "Muhasebeci", "Personel"];
 const MODULLER = ["Gelirler", "Giderler", "Stok", "Kullanıcı", "Ayarlar", "Raporlar"];
@@ -35,7 +36,8 @@ interface LogRow {
   aciklama: string;
 }
 
-function buildLogs(): LogRow[] {
+function buildLogs(demo: boolean): LogRow[] {
+  if (!demo) return [];
   const rand = seededRandom("mukellef-sistem-loglari-v2");
   const baseRows = genericModuleRows("mukellef-sistem-loglari-users", ["Kullanıcı Adı"], 24);
   return baseRows.map((r, i) => {
@@ -57,7 +59,8 @@ function buildLogs(): LogRow[] {
 }
 
 export function SistemLoglariTab() {
-  const [rows] = useState<LogRow[]>(() => buildLogs());
+  const demo = useDemoIcerik();
+  const [rows] = useState<LogRow[]>(() => buildLogs(demo));
   const [query, setQuery] = useState("");
   const [tipFilter, setTipFilter] = useState("Tümü");
 

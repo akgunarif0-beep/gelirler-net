@@ -42,7 +42,9 @@ const TABS = [
 
 export function BeyannamelerimSection({ activeSlug }: { activeSlug?: string }) {
   const store = useMukellefStore();
-  const active = TABS.find((t) => t.slug === activeSlug) ?? TABS[0];
+  const demo = store?.demo ?? true;
+  const tabs = demo ? TABS : TABS.map((t) => ({ ...t, rows: [] as typeof t.rows }));
+  const active = tabs.find((t) => t.slug === activeSlug) ?? tabs[0];
 
   return (
     <TabbedTablePage
@@ -63,7 +65,7 @@ export function BeyannamelerimSection({ activeSlug }: { activeSlug?: string }) {
           CSV İndir
         </button>
       }
-      tabs={TABS.map((t) => ({
+      tabs={tabs.map((t) => ({
         slug: t.slug,
         label: t.label,
         columns: COLUMNS,

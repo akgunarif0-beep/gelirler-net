@@ -1,7 +1,8 @@
 "use client";
 
 import { DonutChart, StatTile } from "@/components/ui/Charts";
-import { genericModuleRows } from "@/lib/mock-data";
+import { genericModuleRowsDemo } from "@/lib/mock-data";
+import { useDemoIcerik } from "@/lib/mukellef-store";
 import { ReportTable } from "./reportUtils";
 
 const COLUMNS = [
@@ -36,7 +37,8 @@ const MUSTERI_DATA = [
 const KATEGORI_ROTATION = ["Hizmet Satışları", "Ürün Satışları", "Danışmanlık", "Diğer"];
 
 export function SatisRaporu() {
-  const rows = genericModuleRows("rapor-satis", ["Fatura No", "Müşteri", "Tarih", "Tutar", "Durum"], 28).map((r, i) => ({
+  const demo = useDemoIcerik();
+  const rows = genericModuleRowsDemo(demo, "rapor-satis", ["Fatura No", "Müşteri", "Tarih", "Tutar", "Durum"], 28).map((r, i) => ({
     ...r,
     Kategori: KATEGORI_ROTATION[i % KATEGORI_ROTATION.length],
   }));

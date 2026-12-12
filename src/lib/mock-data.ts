@@ -559,6 +559,11 @@ export interface GenericRow {
   [key: string]: string;
 }
 
+/** Demo kapalıyken (gerçek müşteri hesabı) boş liste döner. */
+export function genericModuleRowsDemo(demo: boolean, seed: string, columns: string[], count = 6): GenericRow[] {
+  return demo ? genericModuleRows(seed, columns, count) : [];
+}
+
 export function genericModuleRows(seed: string, columns: string[], count = 6): GenericRow[] {
   const rand = seededRandom(seed);
   const rows: GenericRow[] = [];

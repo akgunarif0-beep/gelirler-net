@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Image as ImageIcon, Megaphone, Plus, Trash2, Upload } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Toggle } from "@/components/ui/Toggle";
-import { useMukellefStore } from "@/lib/mukellef-store";
+import { useMukellefStore, useKaliciDurum } from "@/lib/mukellef-store";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "./shared";
 
 const REKLAM_TIPI_OPTIONS = ["Ana Sayfa Slider", "Giriş Sayfası Banner", "Mobil Banner"];
@@ -53,7 +53,7 @@ function emptyDraft() {
 
 export function ReklamVitrin() {
   const store = useMukellefStore();
-  const [reklamlar, setReklamlar] = useState<ReklamOge[]>(DEFAULT_REKLAMLAR);
+  const [reklamlar, setReklamlar] = useKaliciDurum<ReklamOge[]>("tanimlar/reklam-vitrin", DEFAULT_REKLAMLAR, []);
   const [formOpen, setFormOpen] = useState(false);
   const [draft, setDraft] = useState(emptyDraft());
 

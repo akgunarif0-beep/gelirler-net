@@ -20,7 +20,9 @@ import {
 
 export function BordrolarListesi() {
   const store = useMukellefStore();
-  const personel = useMemo(() => seedBordroPersonelListesi(), []);
+  // Bordro, Personel > Personel Listesi'ndeki kayıtlarla çalışır.
+  const personelSeed = useMemo(() => seedBordroPersonelListesi(), []);
+  const personel = store?.getExtraRows("personel-listesi", personelSeed) ?? personelSeed;
   const [donemKey, setDonemKey] = useState(BORDRO_DONEMLERI[BORDRO_DONEMLERI.length - 1].key);
   const [detay, setDetay] = useState<BordroHesap | null>(null);
 

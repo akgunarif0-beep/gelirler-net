@@ -40,6 +40,9 @@ import {
 import { isnetBelgeGonder } from "@/lib/isnet-efatura-servisi";
 import { isnetIrsaliyeGonder } from "@/lib/isnet-eirsaliye-servisi";
 
+/** Formun "Diğer Bilgiler" sekmesindeki cari seçim alanları — seçenekler kullanıcının carilerinden gelir. */
+const CARI_ALANLARI = new Set(["musteri", "musteriTedarikci"]);
+
 function nowLocal() {
   const d = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -127,6 +130,7 @@ export function DocumentCreateForm({
     for (const tab of form.tabs) {
       for (const f of tab.fields) {
         if (f.type === "datetime") values[f.key] = nowLocal();
+        else if (CARI_ALANLARI.has(f.key)) values[f.key] = "";
         else if (f.type === "select") values[f.key] = f.defaultValue ?? (f.placeholder ? "" : f.options?.[0] ?? "");
         else values[f.key] = f.defaultValue ?? "";
       }
@@ -175,6 +179,11 @@ export function DocumentCreateForm({
       .filter((n): n is string => Boolean(n));
     return Array.from(new Set(isimler));
   }, [cariRows, isBuying]);
+
+  const tumCariAdlari = useMemo(
+    () => Array.from(new Set(cariRows.map((r) => r["Cari Ünvan"]).filter((n): n is string => Boolean(n)))),
+    [cariRows],
+  );
 
   const [cariQuickAddOpen, setCariQuickAddOpen] = useState(false);
   const [caTcVkn, setCaTcVkn] = useState("");
@@ -696,7 +705,16 @@ export function DocumentCreateForm({
             tab.key === activeTab ? (
               <div key={tab.key} className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 {tab.fields.map((f) => (
-                  <FieldInput key={f.key} field={f} value={fields[f.key] ?? ""} onChange={(v) => setField(f.key, v)} />
+                  <FieldInput
+                    key={f.key}
+                    field={
+                      CARI_ALANLARI.has(f.key)
+                        ? { ...f, options: tumCariAdlari, placeholder: tumCariAdlari.length ? "Cari seçin" : "Önce cari ekleyin" }
+                        : f
+                    }
+                    value={fields[f.key] ?? ""}
+                    onChange={(v) => setField(f.key, v)}
+                  />
                 ))}
               </div>
             ) : null,

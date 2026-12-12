@@ -4,7 +4,7 @@ import { useState } from "react";
 import { FileStack, Plus, Trash2 } from "lucide-react";
 import { Card, SectionLabel } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
-import { useMukellefStore } from "@/lib/mukellef-store";
+import { useMukellefStore, useKaliciDurum } from "@/lib/mukellef-store";
 import { cn } from "@/lib/utils";
 import { avatarColorFor, inputClass, primaryButtonClass } from "./shared";
 
@@ -40,7 +40,7 @@ const INITIAL_SERILER: Record<string, Seri[]> = {
 export function EBelgeSeriNoTanimlari() {
   const store = useMukellefStore();
   const [activeType, setActiveType] = useState(DOC_TYPES[0].slug);
-  const [seriler, setSeriler] = useState<Record<string, Seri[]>>(INITIAL_SERILER);
+  const [seriler, setSeriler] = useKaliciDurum<Record<string, Seri[]>>("tanimlar/ebelge-seri-no", INITIAL_SERILER, { "e-fatura": [], "e-arsiv-fatura": [], "e-irsaliye": [], "e-ihracat": [] });
   const [formOpen, setFormOpen] = useState(false);
   const [ad, setAd] = useState("");
   const [onEk, setOnEk] = useState("");

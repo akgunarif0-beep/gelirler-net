@@ -10,7 +10,9 @@ import { PusulaDetay } from "./BordrolarListesi";
 
 export function UcretHesapPusulasi() {
   const store = useMukellefStore();
-  const personel = useMemo(() => seedBordroPersonelListesi(), []);
+  // Bordro, Personel > Personel Listesi'ndeki kayıtlarla çalışır.
+  const personelSeed = useMemo(() => seedBordroPersonelListesi(), []);
+  const personel = store?.getExtraRows("personel-listesi", personelSeed) ?? personelSeed;
   const [personelId, setPersonelId] = useState(personel[0]?.__rowId ?? "");
   const [donemKey, setDonemKey] = useState(BORDRO_DONEMLERI[BORDRO_DONEMLERI.length - 1].key);
 

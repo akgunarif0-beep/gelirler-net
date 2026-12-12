@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Modal } from "@/components/ui/Modal";
-import { genericModuleRows } from "@/lib/mock-data";
+import { genericModuleRowsDemo } from "@/lib/mock-data";
+import { useDemoIcerik } from "@/lib/mukellef-store";
 
 interface Panel {
   key: string;
@@ -26,6 +27,7 @@ const PANELS: Panel[] = [
 ];
 
 export function ProjeRaporu() {
+  const demo = useDemoIcerik();
   const [detail, setDetail] = useState<Panel | null>(null);
 
   return (
@@ -35,7 +37,7 @@ export function ProjeRaporu() {
       </p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {PANELS.map((panel) => {
-          const rows = genericModuleRows(`rapor-proje-${panel.key}`, panel.columns, 6);
+          const rows = genericModuleRowsDemo(demo, `rapor-proje-${panel.key}`, panel.columns, 6);
           return (
             <div key={panel.key} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
               <div className="flex items-center justify-between">
@@ -95,7 +97,7 @@ export function ProjeRaporu() {
                 </tr>
               </thead>
               <tbody>
-                {genericModuleRows(`rapor-proje-${detail.key}`, detail.columns, 6).map((r, i) => (
+                {genericModuleRowsDemo(demo, `rapor-proje-${detail.key}`, detail.columns, 6).map((r, i) => (
                   <tr key={i} className="border-t border-border">
                     {detail.columns.map((c) => (
                       <td key={c} className="whitespace-nowrap px-4 py-2.5 text-foreground">

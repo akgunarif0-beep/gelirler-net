@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Plus, Trash2, Truck } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
-import { useMukellefStore } from "@/lib/mukellef-store";
+import { useMukellefStore, useKaliciDurum } from "@/lib/mukellef-store";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "./shared";
 
 const SEVKIYAT_TIPI_OPTIONS = ["Kendi Aracım", "Kargo Firması", "Nakliye Firması", "Alıcı Kendi Aracıyla Alacak"];
@@ -45,7 +45,7 @@ function emptyDraft() {
 
 export function SevkiyatTipleri() {
   const store = useMukellefStore();
-  const [sevkiyatlar, setSevkiyatlar] = useState<SevkiyatTipi[]>(DEFAULT_SEVKIYATLAR);
+  const [sevkiyatlar, setSevkiyatlar] = useKaliciDurum<SevkiyatTipi[]>("tanimlar/sevkiyat-tipleri", DEFAULT_SEVKIYATLAR, []);
   const [formOpen, setFormOpen] = useState(false);
   const [draft, setDraft] = useState(emptyDraft());
 

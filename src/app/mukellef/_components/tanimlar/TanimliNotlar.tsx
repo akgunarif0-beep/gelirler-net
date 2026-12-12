@@ -5,7 +5,7 @@ import { FileText, Plus, StickyNote, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
-import { useMukellefStore } from "@/lib/mukellef-store";
+import { useMukellefStore, useKaliciDurum } from "@/lib/mukellef-store";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "./shared";
 
 const NOT_TIPLERI = ["Fatura", "Teklif", "Sipariş", "İrsaliye"] as const;
@@ -29,7 +29,7 @@ const DEFAULT_NOTLAR: TanimliNot[] = [
 
 export function TanimliNotlar() {
   const store = useMukellefStore();
-  const [notlar, setNotlar] = useState<TanimliNot[]>(DEFAULT_NOTLAR);
+  const [notlar, setNotlar] = useKaliciDurum<TanimliNot[]>("tanimlar/notlar", DEFAULT_NOTLAR, []);
   const [createOpen, setCreateOpen] = useState(false);
   const [tip, setTip] = useState<NotTipi>("Fatura");
   const [baslik, setBaslik] = useState("");

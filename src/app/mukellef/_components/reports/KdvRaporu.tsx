@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { genericModuleRows } from "@/lib/mock-data";
+import { genericModuleRowsDemo } from "@/lib/mock-data";
+import { useDemoIcerik } from "@/lib/mukellef-store";
 import { ReportTable } from "./reportUtils";
 
 const COLUMNS = [
@@ -14,8 +15,9 @@ const COLUMNS = [
 ];
 
 export function KdvRaporu() {
+  const demo = useDemoIcerik();
   const [showAll, setShowAll] = useState(false);
-  const all = genericModuleRows("rapor-kdv", ["Dönem", "Matrah"], 24).map((r, i) => {
+  const all = genericModuleRowsDemo(demo, "rapor-kdv", ["Dönem", "Matrah"], 24).map((r, i) => {
     const matrah = Number(r.Matrah.replace(/[^\d]/g, "")) || 10000 + i * 500;
     const oran = [0.2, 0.1, 0.01][i % 3];
     const kdv = Math.round(matrah * oran);

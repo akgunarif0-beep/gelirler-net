@@ -1,7 +1,8 @@
 "use client";
 
 import { StatTile } from "@/components/ui/Charts";
-import { genericModuleRows } from "@/lib/mock-data";
+import { genericModuleRowsDemo } from "@/lib/mock-data";
+import { useDemoIcerik } from "@/lib/mukellef-store";
 import { ReportTable } from "./reportUtils";
 
 const COLUMNS = [
@@ -14,7 +15,8 @@ const COLUMNS = [
 ];
 
 export function KasaBankaRaporu() {
-  const rows = genericModuleRows("rapor-kasa-banka", ["Tarih", "Hesap", "Tutar"], 32).map((r, i) => ({
+  const demo = useDemoIcerik();
+  const rows = genericModuleRowsDemo(demo, "rapor-kasa-banka", ["Tarih", "Hesap", "Tutar"], 32).map((r, i) => ({
     Tarih: r.Tarih,
     Hesap: ["Garanti BBVA Vadesiz", "İş Bankası Ticari", "Kasa"][i % 3],
     "İşlem Tipi": i % 2 === 0 ? "Tahsilat" : "Ödeme",

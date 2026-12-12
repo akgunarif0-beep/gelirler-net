@@ -12,6 +12,21 @@ export function DanismanimSection() {
   const mesajlar = store?.mesajlar ?? [];
   const [text, setText] = useState("");
 
+  if (store && !store.demo) {
+    return (
+      <div className="flex flex-col gap-4">
+        <PageHeading title="Danışmanım" subtitle="Sorumlu SMMM'nizle doğrudan iletişime geçin" />
+        <Card className="flex flex-col items-center gap-2 py-10 text-center">
+          <span className="text-sm font-semibold text-foreground">Henüz bağlı bir mali müşaviriniz yok</span>
+          <span className="max-w-md text-xs text-muted-text">
+            Mali müşaviriniz gelirler.net üzerinden sizi mükellefi olarak eklediğinde iletişim bilgileri ve
+            mesajlaşma bu sayfada görünecek.
+          </span>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeading

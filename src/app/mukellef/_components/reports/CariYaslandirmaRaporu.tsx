@@ -4,6 +4,7 @@ import { Fragment, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { StatTile } from "@/components/ui/Charts";
 import { mukellefler } from "@/lib/mock-data";
+import { useDemoIcerik } from "@/lib/mukellef-store";
 import { seededRandom } from "./reportUtils";
 
 interface BorcluCari {
@@ -16,7 +17,8 @@ interface BorcluCari {
   gun90plus: number;
 }
 
-function buildBorclular(): BorcluCari[] {
+function buildBorclular(demo: boolean): BorcluCari[] {
+  if (!demo) return [];
   const rand = seededRandom("cari-yaslandirma");
   return mukellefler.map((m, i) => {
     const toplam = 8000 + Math.floor(rand() * 62000);
@@ -33,7 +35,8 @@ function fmt(n: number) {
 }
 
 export function CariYaslandirmaRaporu() {
-  const [borclular] = useState<BorcluCari[]>(() => buildBorclular());
+  const demo = useDemoIcerik();
+  const [borclular] = useState<BorcluCari[]>(() => buildBorclular(demo));
   const [expanded, setExpanded] = useState<string | null>(null);
 
   const genel = borclular.reduce(

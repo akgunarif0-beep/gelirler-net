@@ -9,6 +9,7 @@ import { Modal } from "@/components/ui/Modal";
 import { downloadCsv } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import type { ModuleContent } from "@/lib/module-content";
+import { useKaliciDurum } from "@/lib/mukellef-store";
 
 interface ToastMsg {
   id: number;
@@ -22,7 +23,10 @@ export function GenericModulePage({
   basePath,
   tabs,
   content,
+  kayitAnahtari,
 }: {
+  /** Mükellef panelinde kayıtların saklandığı anahtar (ör. "gelirler/satislar") */
+  kayitAnahtari?: string;
   title: string;
   subtitle?: string;
   basePath: string;
@@ -34,7 +38,11 @@ export function GenericModulePage({
     [content.columns],
   );
 
-  const [rows, setRows] = useState<Record<string, string>[]>(content.rows);
+  const [rows, setRows] = useKaliciDurum<Record<string, string>[]>(
+    `generic/${kayitAnahtari ?? basePath}`,
+    content.rows,
+    [],
+  );
   const [viewRow, setViewRow] = useState<Record<string, string> | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [draft, setDraft] = useState<Record<string, string>>({});

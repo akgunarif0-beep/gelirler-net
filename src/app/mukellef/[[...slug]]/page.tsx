@@ -265,6 +265,7 @@ export default async function MukellefPage({
     return (
       <GenericModulePage
         key={`${category}/${item}`}
+        kayitAnahtari={`${category}/${item}`}
         title={entry.category.label}
         subtitle={entry.item?.label}
         basePath={`/mukellef/${category}`}

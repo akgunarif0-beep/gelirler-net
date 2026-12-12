@@ -63,7 +63,7 @@ export function BelgelerimSection({ activeSlug = "danismandan-gelenler" }: { act
             slug: "danismandan-gelenler",
             label: "Danışmanımdan Gelenler",
             columns: COLUMNS,
-            rows: mukellefBelgelerDanismandan,
+            rows: store?.demo === false ? [] : mukellefBelgelerDanismandan,
             searchable: true,
             renderRowActions: downloadAction,
             emptyMessage: "Danışmanınız henüz bir belge paylaşmadı.",

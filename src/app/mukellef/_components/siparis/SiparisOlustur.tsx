@@ -3,8 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Plus, Search, User, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
-import { useMukellefStore } from "@/lib/mukellef-store";
-import { mukellefler } from "@/lib/mock-data";
+import { useMukellefStore, type CariSecenek } from "@/lib/mukellef-store";
 import { PRODUCT_CATALOG, BIRIM_OPTIONS, KDV_OPTIONS } from "@/lib/document-modules";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "../tanimlar/shared";
 
@@ -58,7 +57,7 @@ export function SiparisOlustur() {
   const store = useMukellefStore();
 
   const [musteriQuery, setMusteriQuery] = useState("");
-  const [musteriSecili, setMusteriSecili] = useState<(typeof mukellefler)[number] | null>(null);
+  const [musteriSecili, setMusteriSecili] = useState<CariSecenek | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -72,10 +71,10 @@ export function SiparisOlustur() {
   const musteriEslesenler = useMemo(() => {
     const q = musteriQuery.trim().toLowerCase();
     if (!q) return [];
-    return mukellefler.filter((m) => m.name.toLowerCase().includes(q)).slice(0, 8);
-  }, [musteriQuery]);
+    return (store?.cariler ?? []).filter((m) => m.name.toLowerCase().includes(q)).slice(0, 8);
+  }, [musteriQuery, store?.cariler]);
 
-  const musteriSec = (m: (typeof mukellefler)[number]) => {
+  const musteriSec = (m: CariSecenek) => {
     setMusteriSecili(m);
     setMusteriQuery(m.name);
     setDropdownOpen(false);

@@ -17,7 +17,8 @@ import {
   X,
 } from "lucide-react";
 import type { Session } from "@/lib/auth";
-import { useMukellefStore, type Reminder } from "@/lib/mukellef-store";
+import { useKaliciDurum, useMukellefStore, yerelTarih, type Reminder } from "@/lib/mukellef-store";
+import { HatirlaticiFormModal, HatirlaticiSatiri, siraliHatirlaticilar } from "./Hatirlaticilar";
 import { ETICARET_PLATFORMLARI } from "@/lib/eticaret-entegrasyonlari";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/Modal";
@@ -47,6 +48,9 @@ const DEFAULT_SHORTCUTS: Shortcut[] = [
   { id: "kasa-toplami", label: "KASA TOPLAMI", value: "₺32.900", unit: null, tone: "up" },
 ];
 
+/** Gerçek (demo olmayan) hesapta kısayollar sıfır değerle başlar. */
+const TEMIZ_SHORTCUTS: Shortcut[] = DEFAULT_SHORTCUTS.map((s) => ({ ...s, value: s.unit ? "0" : "₺0" }));
+
 const VARLIKLAR = [
   { label: "Tahsil Edilecek Faturalar", value: "₺0,00" },
   { label: "Tahsil Edilecek Alacaklar", value: "₺5.000,00" },
@@ -68,10 +72,6 @@ const DAGILIM_LEGEND = [
   { label: "Bankalar", value: "₺0,00", color: "#1E40AF" },
 ];
 
-const GECIKEN_ISLEMLER = [
-  { badge: "F", gun: "3 GÜN GEÇMİŞ", tur: "Ödeme", tutar: "₺540,00" },
-  { badge: "G", gun: "7 GÜN GEÇMİŞ", tur: "Tahsilat", tutar: "₺1.250,00" },
-];
 
 function StatMini({ label, value, tone = "default" }: { label: string; value: string; tone?: "default" | "destructive" | "warning" }) {
   return (
@@ -97,27 +97,30 @@ export function MukellefDashboard({ session }: { session: Session }) {
   const notify = (message: string, tone: "success" | "info" = "info") => store?.pushToast(message, tone);
   const today = new Date().toLocaleDateString("tr-TR", { day: "numeric", month: "long" }).toUpperCase();
 
-  const reminders = store?.reminders ?? [];
+  const demo = store?.demo ?? true;
+  const tumHatirlaticilar = siraliHatirlaticilar((store?.reminders ?? []).filter((r) => !r.tamamlandi));
+  const bugunStr = yerelTarih();
+  const gecikenler = tumHatirlaticilar.filter((r) => r.tarih < bugunStr);
+  const bugunkuler = tumHatirlaticilar.filter((r) => r.tarih === bugunStr);
+  const yaklasanlar = tumHatirlaticilar.filter((r) => r.tarih > bugunStr).slice(0, 6);
+  const sifirTL = (v: string) => (demo ? v : "₺0,00");
   const yeniSiparisler = (store?.eticaretSiparisleri ?? []).filter((s) => s.durum === "Yeni");
 
   const [editMode, setEditMode] = useState(false);
-  const [shortcuts, setShortcuts] = useState<Shortcut[]>(DEFAULT_SHORTCUTS);
+  const [shortcuts, setShortcuts] = useKaliciDurum<Shortcut[]>("dashboard/kisayollar", DEFAULT_SHORTCUTS, TEMIZ_SHORTCUTS);
 
   const [shortcutModalOpen, setShortcutModalOpen] = useState(false);
   const [shortcutLabel, setShortcutLabel] = useState("");
   const [shortcutValue, setShortcutValue] = useState("");
 
   const [reminderModalOpen, setReminderModalOpen] = useState(false);
-  const [reminderTur, setReminderTur] = useState<Reminder["tur"]>("Tahsilat");
-  const [reminderGun, setReminderGun] = useState("");
-  const [reminderTutar, setReminderTutar] = useState("");
+  const [duzenlenecek, setDuzenlenecek] = useState<Reminder | null>(null);
 
   const [eFaturaKartKapali, setEFaturaKartKapali] = useState(false);
   const eFaturaBasvuruTamamlandi = store?.eFaturaBasvuru?.gonderildi ?? false;
 
   const resetLayout = () => {
-    setShortcuts(DEFAULT_SHORTCUTS);
-    store?.resetReminders();
+    setShortcuts(demo ? DEFAULT_SHORTCUTS : TEMIZ_SHORTCUTS);
     setEditMode(false);
     notify("Yerleşim sıfırlandı.", "success");
   };
@@ -146,15 +149,6 @@ export function MukellefDashboard({ session }: { session: Session }) {
     notify("Kısayol eklendi.", "success");
   };
 
-  const submitReminder = (e: React.FormEvent) => {
-    e.preventDefault();
-    const gun = Number(reminderGun);
-    if (!reminderGun.trim() || !reminderTutar.trim() || Number.isNaN(gun)) return;
-    store?.addReminder(reminderTur, gun, reminderTutar.trim());
-    setReminderGun("");
-    setReminderTutar("");
-    setReminderModalOpen(false);
-  };
 
   return (
     <div className="flex items-start gap-5">
@@ -226,7 +220,10 @@ export function MukellefDashboard({ session }: { session: Session }) {
         <div className="rounded-[14px] border border-border bg-card p-5">
           <span className="mb-4 block text-sm font-bold text-foreground">Tahsilat Grafiği</span>
           <div className="mb-4 flex flex-col gap-3.5">
-            {COLLECTION_ROWS.map((row) => (
+            {!demo ? (
+              <p className="text-xs text-muted-text">Henüz tahsilat verisi yok. Satış faturaları ve tahsilatlar girildikçe burada görünecek.</p>
+            ) : null}
+            {(demo ? COLLECTION_ROWS : []).map((row) => (
               <div key={row.ay}>
                 <div className="mb-1.5 flex justify-between text-[12.5px]">
                   <span className="font-semibold text-foreground">{row.ay}</span>
@@ -255,7 +252,7 @@ export function MukellefDashboard({ session }: { session: Session }) {
               Tahsil Edilen
             </span>
           </div>
-          <svg viewBox="0 0 600 110" width="100%" height="90" preserveAspectRatio="none">
+          <svg viewBox="0 0 600 110" width="100%" height="90" preserveAspectRatio="none" className={demo ? "" : "hidden"}>
             <path
               d="M0,78 C40,30 80,18 120,46 C160,74 200,62 240,58 C280,54 320,44 360,58 C400,72 440,84 480,68 C520,52 560,60 600,58"
               fill="none"
@@ -340,13 +337,13 @@ export function MukellefDashboard({ session }: { session: Session }) {
                 <span className="text-[11.5px] text-[#94A3B8]">Borçlarım</span>
               </div>
               <div className="flex flex-col items-center gap-2">
-                <div className="h-24 w-14 rounded-t-md bg-success" />
+                <div className={cn("w-14 rounded-t-md bg-success", demo ? "h-24" : "h-1.5 bg-[#D1FAE5]")} />
                 <span className="text-[11.5px] text-[#94A3B8]">Alacaklarım</span>
               </div>
             </div>
             <div className="flex items-center justify-between rounded-[10px] bg-success-bg px-4 py-3.5">
               <span className="text-[13px] font-semibold text-foreground/80">Net Bakiye</span>
-              <span className="text-base font-bold text-success-text">₺5.000,00</span>
+              <span className="text-base font-bold text-success-text">{sifirTL("₺5.000,00")}</span>
             </div>
           </div>
 
@@ -381,13 +378,13 @@ export function MukellefDashboard({ session }: { session: Session }) {
               {VARLIKLAR.map((v) => (
                 <div key={v.label} className="flex justify-between">
                   <span className="text-foreground/80">{v.label}</span>
-                  <span className="font-semibold text-primary">{v.value}</span>
+                  <span className="font-semibold text-primary">{sifirTL(v.value)}</span>
                 </div>
               ))}
             </div>
             <div className="mt-3.5 flex justify-between border-t border-border pt-3.5">
               <span className="text-[13.5px] font-bold text-foreground">Toplam Varlık</span>
-              <span className="text-[13.5px] font-bold text-foreground">₺5.000,00</span>
+              <span className="text-[13.5px] font-bold text-foreground">{sifirTL("₺5.000,00")}</span>
             </div>
           </div>
 
@@ -403,7 +400,7 @@ export function MukellefDashboard({ session }: { session: Session }) {
             </div>
             <div className="mt-3.5 flex justify-between border-t border-border pt-3.5">
               <span className="text-[13.5px] font-bold text-foreground">Net Varlık</span>
-              <span className="text-[13.5px] font-bold text-success">₺5.000,00</span>
+              <span className="text-[13.5px] font-bold text-success">{sifirTL("₺5.000,00")}</span>
             </div>
           </div>
         </div>
@@ -573,32 +570,11 @@ export function MukellefDashboard({ session }: { session: Session }) {
             Yaklaşan İşlemler
           </div>
 
-          {reminders.length === 0 ? (
+          {yaklasanlar.length === 0 ? (
             <p className="px-3 py-2 text-xs text-muted-text">Yaklaşan işlem bulunmuyor.</p>
           ) : null}
-          {reminders.map((it) => (
-            <div key={it.id} className="group flex items-center gap-2.5 rounded-[10px] px-2.5 py-2.5 hover:bg-muted-bg/60">
-              <div
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
-                style={{ background: it.bg, color: it.fg }}
-              >
-                {it.badge}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-[10.5px] font-bold tracking-wide text-muted-text">{it.gunSonra} GÜN SONRA</div>
-                <div className="text-[12.5px] text-foreground">
-                  {it.tur}: <b style={{ color: it.tutarColor }}>{it.tutar}</b>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => store?.removeReminder(it.id)}
-                aria-label="Hatırlatıcıyı kaldır"
-                className="shrink-0 opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
-              >
-                <X size={13} className="text-muted-text hover:text-destructive" />
-              </button>
-            </div>
+          {yaklasanlar.map((it) => (
+            <HatirlaticiSatiri key={it.id} r={it} kompakt onDuzenle={(r) => setDuzenlenecek(r)} />
           ))}
 
           <div className="mt-1 px-3 pb-0.5 pt-2.5">
@@ -606,28 +582,29 @@ export function MukellefDashboard({ session }: { session: Session }) {
               <CalendarDays size={15} className="text-muted-text" />
               <span className="text-[13px] font-semibold text-foreground/80">Bugün</span>
             </div>
-            <div className="rounded-[10px] border border-[#A7F3D0] bg-success-bg px-3.5 py-3">
-              <div className="mb-1 text-[11px] font-bold tracking-wide text-success-text">BUGÜN · {today}</div>
-              <div className="text-xs text-success">Aktif işlem bulunmuyor</div>
-            </div>
+            {bugunkuler.length === 0 ? (
+              <div className="rounded-[10px] border border-[#A7F3D0] bg-success-bg px-3.5 py-3">
+                <div className="mb-1 text-[11px] font-bold tracking-wide text-success-text">BUGÜN · {today}</div>
+                <div className="text-xs text-success">Aktif işlem bulunmuyor</div>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-0.5 rounded-[10px] border border-[#BFDBFE] bg-[#EFF6FF] p-1">
+                {bugunkuler.map((it) => (
+                  <HatirlaticiSatiri key={it.id} r={it} kompakt onDuzenle={(r) => setDuzenlenecek(r)} />
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="mt-1.5 flex items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-[13px] font-semibold text-destructive">
             <AlertCircle size={15} className="text-destructive" />
             Geciken İşlemler
           </div>
-          {GECIKEN_ISLEMLER.map((it, i) => (
-            <div key={i} className="flex items-center gap-2.5 rounded-[10px] bg-destructive-bg px-2.5 py-2.5">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FEE2E2] text-[11px] font-bold text-destructive">
-                {it.badge}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-[10.5px] font-bold tracking-wide text-destructive">{it.gun}</div>
-                <div className="text-[12.5px] text-foreground">
-                  {it.tur}: <b className="text-destructive">{it.tutar}</b>
-                </div>
-              </div>
-            </div>
+          {gecikenler.length === 0 ? (
+            <p className="px-3 pb-2 text-xs text-muted-text">Geciken işlem yok.</p>
+          ) : null}
+          {gecikenler.map((it) => (
+            <HatirlaticiSatiri key={it.id} r={it} kompakt onDuzenle={(r) => setDuzenlenecek(r)} />
           ))}
         </div>
       </aside>
@@ -665,49 +642,14 @@ export function MukellefDashboard({ session }: { session: Session }) {
         </Modal>
       ) : null}
 
-      {reminderModalOpen ? (
-        <Modal title="Yeni Hatırlatıcı Oluştur" onClose={() => setReminderModalOpen(false)}>
-          <form onSubmit={submitReminder} className="flex flex-col gap-3.5">
-            <label className="flex flex-col gap-1.5 text-sm">
-              <span className="font-medium text-foreground">Tür</span>
-              <select
-                value={reminderTur}
-                onChange={(e) => setReminderTur(e.target.value as Reminder["tur"])}
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
-              >
-                <option value="Tahsilat">Tahsilat</option>
-                <option value="Ödeme">Ödeme</option>
-              </select>
-            </label>
-            <label className="flex flex-col gap-1.5 text-sm">
-              <span className="font-medium text-foreground">Kaç Gün Sonra</span>
-              <input
-                value={reminderGun}
-                onChange={(e) => setReminderGun(e.target.value.replace(/[^0-9]/g, ""))}
-                placeholder="Örn. 10"
-                inputMode="numeric"
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
-              />
-            </label>
-            <label className="flex flex-col gap-1.5 text-sm">
-              <span className="font-medium text-foreground">Tutar</span>
-              <input
-                value={reminderTutar}
-                onChange={(e) => setReminderTutar(e.target.value)}
-                placeholder="Örn. ₺2.500,00"
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={!reminderGun.trim() || !reminderTutar.trim()}
-              className="mt-1 flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1B3696] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Plus size={14} />
-              Hatırlatıcı Oluştur
-            </button>
-          </form>
-        </Modal>
+      {reminderModalOpen || duzenlenecek ? (
+        <HatirlaticiFormModal
+          duzenlenecek={duzenlenecek}
+          onClose={() => {
+            setReminderModalOpen(false);
+            setDuzenlenecek(null);
+          }}
+        />
       ) : null}
     </div>
   );

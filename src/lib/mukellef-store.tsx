@@ -4,17 +4,33 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { panelVerisiKaydet } from "@/app/actions/panel-veri";
 import { CheckCircle2, Info, X, XCircle } from "lucide-react";
-import { mukellefDestekTicketleriInitial as initialDestekTicketleri } from "@/lib/mock-data";
+import { mukellefDestekTicketleriInitial as initialDestekTicketleri, mukellefler as demoCariler } from "@/lib/mock-data";
 import { DOCUMENT_MODULES, buildDocRows } from "@/lib/document-modules";
 import { ETICARET_PLATFORMLARI } from "@/lib/eticaret-entegrasyonlari";
 import { KARGO_FIRMALARI } from "@/lib/kargo-entegrasyonlari";
 import { SMS_SAGLAYICILARI } from "@/lib/sms-entegrasyonlari";
 import { cn } from "@/lib/utils";
+
+/** Cari Listesi'nin tutulduğu extraRows anahtarı (bkz. cari/CariEkle.tsx). */
+export const CARI_STORE_KEY = "musteri-tedarikci/cari-listesi";
+
+/** Formlardaki "cari seç" listeleri için (Teklif, Sipariş, Gider, Hatırlatıcı...) */
+export interface CariSecenek {
+  name: string;
+  vkn: string;
+  type: string;
+  status: string;
+  nextDue: string;
+  kartTipi: string;
+  bakiye: string;
+}
 
 export interface DestekTicket {
   [key: string]: string;
@@ -24,30 +40,69 @@ export interface DestekTicket {
   status: string;
 }
 
+export type ReminderTur = "Tahsilat" | "Ödeme" | "Görev" | "Diğer";
+export const REMINDER_TURLERI: ReminderTur[] = ["Tahsilat", "Ödeme", "Görev", "Diğer"];
+
+/** Hatırlatıcı — tarihi gelince (ve "Tamamlandı" işaretlenene kadar) saatte
+ * bir pop-up ile kullanıcıya gösterilir (bkz. HatirlaticiPopup.tsx). */
 export interface Reminder {
   id: string;
-  badge: string;
-  bg: string;
-  fg: string;
-  gunSonra: number;
-  tur: "Tahsilat" | "Ödeme";
+  baslik: string;
+  aciklama: string;
+  /** "YYYY-MM-DD" (yerel tarih) */
+  tarih: string;
+  /** "HH:MM" ya da boş */
+  saat: string;
+  tur: ReminderTur;
   tutar: string;
-  tutarColor: string;
+  /** Seçilen cari hesabın adı (isteğe bağlı) */
+  cari: string;
+  tamamlandi: boolean;
+  tamamlanmaTarihi?: string;
+  /** "1 saat ertele" sonrası bu zamana (ms) kadar pop-up gösterilmez */
+  erteleBitis?: number;
+  olusturmaTarihi: string;
 }
 
-const REMINDER_PALETTE = [
-  { bg: "#EDE9FE", fg: "#7C3AED" },
-  { bg: "#DBEAFE", fg: "#1E40AF" },
-  { bg: "#FFEDD5", fg: "#C2410C" },
-  { bg: "#FCE7F3", fg: "#BE185D" },
-  { bg: "#D1FAE5", fg: "#047857" },
-];
+/** Yerel saate göre "YYYY-MM-DD" */
+export function yerelTarih(d = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const g = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${g}`;
+}
 
-export const DEFAULT_REMINDERS: Reminder[] = [
-  { id: "r1", badge: "MY", bg: "#EDE9FE", fg: "#7C3AED", gunSonra: 42, tur: "Tahsilat", tutar: "₺12.400,00", tutarColor: "#1E40AF" },
-  { id: "r2", badge: "F", bg: "#DBEAFE", fg: "#1E40AF", gunSonra: 15, tur: "Ödeme", tutar: "₺3.180,00", tutarColor: "#059669" },
-  { id: "r3", badge: "G", bg: "#FFEDD5", fg: "#C2410C", gunSonra: 6, tur: "Tahsilat", tutar: "₺890,50", tutarColor: "#1E40AF" },
-];
+/** Bugünden itibaren kalan gün (negatifse gecikmiş) */
+export function kalanGun(tarih: string): number {
+  const [y, m, g] = tarih.split("-").map(Number);
+  const hedef = new Date(y, (m ?? 1) - 1, g ?? 1).getTime();
+  const bugun = new Date();
+  const bugunBas = new Date(bugun.getFullYear(), bugun.getMonth(), bugun.getDate()).getTime();
+  return Math.round((hedef - bugunBas) / 86_400_000);
+}
+
+export const REMINDER_RENK: Record<ReminderTur, { bg: string; fg: string; rozet: string }> = {
+  Tahsilat: { bg: "#DBEAFE", fg: "#1E40AF", rozet: "TH" },
+  Ödeme: { bg: "#D1FAE5", fg: "#047857", rozet: "ÖD" },
+  Görev: { bg: "#EDE9FE", fg: "#7C3AED", rozet: "GV" },
+  Diğer: { bg: "#FFEDD5", fg: "#C2410C", rozet: "HT" },
+};
+
+function gunSonraTarih(gun: number) {
+  const d = new Date();
+  d.setDate(d.getDate() + gun);
+  return yerelTarih(d);
+}
+
+/** Yalnızca demo (yönetici önizlemesi) için örnek hatırlatıcılar. */
+function demoHatirlaticilar(): Reminder[] {
+  const ortak = { aciklama: "", saat: "", tamamlandi: false, olusturmaTarihi: new Date().toISOString() };
+  return [
+    { ...ortak, id: "r1", baslik: "Yıldırım Tekstil tahsilatı", tarih: gunSonraTarih(42), tur: "Tahsilat", tutar: "₺12.400,00", cari: "Yıldırım Tekstil A.Ş." },
+    { ...ortak, id: "r2", baslik: "Kira ödemesi", tarih: gunSonraTarih(15), tur: "Ödeme", tutar: "₺3.180,00", cari: "" },
+    { ...ortak, id: "r3", baslik: "Polat Gıda tahsilatı", tarih: gunSonraTarih(6), tur: "Tahsilat", tutar: "₺890,50", cari: "Polat Gıda San. Tic." },
+  ];
+}
 
 /** Danışmanım — bkz. DanismanimSection.tsx. */
 export interface MukellefMesaj {
@@ -535,10 +590,23 @@ interface MukellefStoreValue {
    * ekleyip talebi otomatik seçili hale getirir. */
   createTicket: (subject: string, priority: string, category?: string) => string;
 
+  /** false: gerçek müşteri hesabı — demo içerik yok, veriler kaydedilir.
+   * true: yönetici önizlemesi — demo içerik gösterilir, hiçbir şey kaydedilmez. */
+  demo: boolean;
+  ozelVeriler: Record<string, unknown>;
+  /** İçerik sıfırlanırken bekleyen otomatik kaydı iptal eder ve kaydı durdurur;
+   * dönen fonksiyon kaydı yeniden başlatır (sıfırlama başarısız olursa). */
+  kaydiDurdur: () => () => void;
+  /** `guncelle` önceki değeri (yoksa undefined) alır, yeni değeri döner. */
+  setOzelVeri: (anahtar: string, guncelle: (onceki: unknown) => unknown) => void;
+  /** Kullanıcının cari kartları (demo'da örnek cariler) */
+  cariler: CariSecenek[];
   reminders: Reminder[];
-  addReminder: (tur: Reminder["tur"], gunSonra: number, tutar: string) => void;
+  addReminder: (input: Omit<Reminder, "id" | "tamamlandi" | "olusturmaTarihi">) => void;
+  updateReminder: (id: string, patch: Partial<Omit<Reminder, "id">>) => void;
   removeReminder: (id: string) => void;
-  resetReminders: () => void;
+  tamamlaReminder: (id: string, tamamlandi?: boolean) => void;
+  erteleReminder: (ids: string[], ms: number) => void;
 
   documentRows: Record<string, Record<string, string>[]>;
   getDocumentRows: (moduleKey: string) => Record<string, string>[];
@@ -673,17 +741,139 @@ interface MukellefStoreValue {
   pushToast: (message: string, tone?: ToastMsg["tone"]) => void;
 }
 
+const TEMIZ_FIRMA_BILGILERI: FirmaBilgileriData = {
+  unvan: "",
+  vergiNo: "",
+  vergiDairesi: "",
+  mersisNo: "",
+  sicilNo: "",
+  kurulusTarihi: "",
+  telefon: "",
+  eposta: "",
+  website: "",
+  bankaHesap: "",
+  adresler: [],
+  instagram: "",
+  linkedin: "",
+  facebook: "",
+  x: "",
+};
+
+function temizFirmaBilgileri(on: FirmaOnBilgi | null): FirmaBilgileriData {
+  return on
+    ? { ...TEMIZ_FIRMA_BILGILERI, unvan: on.unvan, vergiNo: on.vergiNo, vergiDairesi: on.vergiDairesi, telefon: on.telefon, eposta: on.eposta }
+    : TEMIZ_FIRMA_BILGILERI;
+}
+
+function temizGenelAyarlar(on: FirmaOnBilgi | null): GenelAyarlarData {
+  return {
+    ...DEFAULT_GENEL_AYARLAR,
+    contactName: on?.unvan ?? "",
+    contactEmail: on?.eposta ?? "",
+    contactPhone: on?.telefon ?? "",
+    kurlar: [],
+    maliMusavirEposta: "",
+  };
+}
+
 const MukellefStoreContext = createContext<MukellefStoreValue | null>(null);
 
 export function useMukellefStore() {
   return useContext(MukellefStoreContext);
 }
 
+/**
+ * useState gibi çalışır ama değer hesabın panel verisiyle birlikte kaydedilir.
+ * Demo (yönetici önizlemesi) modunda `demoVarsayilan`, temiz hesapta
+ * `temizVarsayilan` ile başlar.
+ */
+export function useKaliciDurum<T>(
+  anahtar: string,
+  demoVarsayilan: T,
+  temizVarsayilan: T,
+): [T, (deger: T | ((onceki: T) => T)) => void] {
+  const ctx = useContext(MukellefStoreContext);
+  const [yerel, setYerel] = useState<T>(demoVarsayilan);
+  const varsayilan = ctx?.demo === false ? temizVarsayilan : demoVarsayilan;
+  const deger = ctx ? (anahtar in ctx.ozelVeriler ? (ctx.ozelVeriler[anahtar] as T) : varsayilan) : yerel;
+  const setOzelVeri = ctx?.setOzelVeri;
+  const ayarla = useCallback(
+    (yeni: T | ((onceki: T) => T)) => {
+      if (!setOzelVeri) {
+        setYerel(yeni);
+        return;
+      }
+      setOzelVeri(anahtar, (onceki) => {
+        const o = (onceki === undefined ? varsayilan : onceki) as T;
+        return typeof yeni === "function" ? (yeni as (x: T) => T)(o) : yeni;
+      });
+    },
+    [anahtar, setOzelVeri, varsayilan],
+  );
+  return [deger, ayarla];
+}
+
+/** true: demo içerik gösterilsin (yönetici önizlemesi ya da store dışı kullanım);
+ * false: gerçek müşteri hesabı — demo satırlar gösterilmez. */
+export function useDemoIcerik() {
+  return useContext(MukellefStoreContext)?.demo ?? true;
+}
+
+/** Veritabanına kaydedilen panel verisi (bkz. src/lib/panel-veri-store.ts). */
+export interface MukellefKaliciVeri {
+  reminders: Reminder[];
+  documentRows: Record<string, Record<string, string>[]>;
+  extraRows: Record<string, Record<string, string>[]>;
+  kontorBalances: Record<string, number>;
+  vergiTanimlari: VergiTanimi[];
+  eFaturaEntegrator: EFaturaEntegratorAyari;
+  eFaturaBasvuru: EFaturaBasvuru;
+  eArsivAyarlari: EArsivAyarlari;
+  eticaretBaglantilari: Record<string, EticaretBaglanti>;
+  eticaretSiparisleri: EticaretSiparis[];
+  kargoBaglantilari: Record<string, BasitBaglanti>;
+  defaultKargoFirmasi: string | null;
+  platformKargoEslemeleri: Record<string, string>;
+  firmaBilgileri: FirmaBilgileriData;
+  genelAyarlar: GenelAyarlarData;
+  activatedModules: Record<string, boolean>;
+  disaAktarimSablonlari: DisaAktarimSablonu[];
+  yazdirmaSablonlari: YazdirmaSablonu[];
+  bordroKepKayitlari: Record<string, BordroKepKaydi>;
+  smsBaglantilari: Record<string, BasitBaglanti>;
+  defaultSmsSaglayici: string | null;
+  smsBildirimAyarlari: SmsBildirimAyarlari;
+  belgelerYuklenen: Record<string, string>[];
+  mesajlar: MukellefMesaj[];
+  borclar: MukellefBorc[];
+  odemeGecmisi: MukellefOdemeGecmisi[];
+  /** Tanımlar ekranları gibi bileşenlerin kendi listeleri (bkz. useKaliciDurum) */
+  ozelVeriler: Record<string, unknown>;
+}
+
+/** Yeni (temiz) hesabın firma bilgilerini kayıt formundaki bilgilerle doldurmak için */
+export interface FirmaOnBilgi {
+  unvan: string;
+  vergiNo: string;
+  vergiDairesi: string;
+  telefon: string;
+  eposta: string;
+}
+
+const KAYIT_GECIKMESI_MS = 1500;
+
 export function MukellefStoreProvider({
   children,
   gercekDestekTicketleri,
+  demo = true,
+  kayitliVeri = null,
+  firmaOnBilgi = null,
 }: {
   children: React.ReactNode;
+  demo?: boolean;
+  /** Daha önce kaydedilmiş veri ve sürüm numarası (çok sekmeli çakışma kontrolü için) */
+  kayitliVeri?: { veri: Partial<MukellefKaliciVeri>; surum: number } | null;
+  firmaOnBilgi?: FirmaOnBilgi | null;
   /** Veritabanındaki gerçek destek talepleri (bkz. src/app/mukellef/layout.tsx).
    * Verilirse demo talepler yerine bunlar kullanılır; sayfa yenilendikçe
    * (ör. talep oluşturma / yanıt sonrası) güncel liste buraya tekrar gelir. */
@@ -697,40 +887,54 @@ export function MukellefStoreProvider({
     setDestekKaynak(gercekDestekTicketleri);
     if (gercekDestekTicketleri) setDestekTicketleri(gercekDestekTicketleri);
   }
-  const [reminders, setReminders] = useState<Reminder[]>(DEFAULT_REMINDERS);
-  const [documentRows, setDocumentRows] = useState<Record<string, Record<string, string>[]>>({});
-  const [extraRows, setExtraRows] = useState<Record<string, Record<string, string>[]>>({});
-  const [kontorBalances, setKontorBalances] = useState<Record<string, number>>({});
-  const [vergiTanimlari, setVergiTanimlari] = useState<VergiTanimi[]>(DEFAULT_VERGI_TANIMLARI);
-  const [eFaturaEntegrator, setEFaturaEntegratorState] = useState<EFaturaEntegratorAyari>(DEFAULT_EFATURA_ENTEGRATOR);
-  const [eFaturaBasvuru, setEFaturaBasvuruState] = useState<EFaturaBasvuru>(DEFAULT_EFATURA_BASVURU);
-  const [eArsivAyarlari, setEArsivAyarlariState] = useState<EArsivAyarlari>(DEFAULT_EARSIV_AYARLARI);
-  const [eticaretBaglantilari, setEticaretBaglantilariState] = useState<Record<string, EticaretBaglanti>>(
-    buildDefaultEticaretBaglantilari,
+  const [reminders, setReminders] = useState<Reminder[]>(() => {
+    const kayitli = kayitliVeri?.veri?.reminders;
+    return Array.isArray(kayitli) ? kayitli : demo ? demoHatirlaticilar() : [];
+  });
+  const [documentRows, setDocumentRows] = useState<Record<string, Record<string, string>[]>>(() => kayitliVeri?.veri?.documentRows ?? {});
+  const [extraRows, setExtraRows] = useState<Record<string, Record<string, string>[]>>(() => kayitliVeri?.veri?.extraRows ?? {});
+  const [kontorBalances, setKontorBalances] = useState<Record<string, number>>(() => kayitliVeri?.veri?.kontorBalances ?? {});
+  const [vergiTanimlari, setVergiTanimlari] = useState<VergiTanimi[]>(() => kayitliVeri?.veri?.vergiTanimlari ?? DEFAULT_VERGI_TANIMLARI);
+  const [eFaturaEntegrator, setEFaturaEntegratorState] = useState<EFaturaEntegratorAyari>(() => ({ ...DEFAULT_EFATURA_ENTEGRATOR, ...kayitliVeri?.veri?.eFaturaEntegrator }));
+  const [eFaturaBasvuru, setEFaturaBasvuruState] = useState<EFaturaBasvuru>(() => ({ ...DEFAULT_EFATURA_BASVURU, ...kayitliVeri?.veri?.eFaturaBasvuru }));
+  const [eArsivAyarlari, setEArsivAyarlariState] = useState<EArsivAyarlari>(() => ({ ...DEFAULT_EARSIV_AYARLARI, ...kayitliVeri?.veri?.eArsivAyarlari }));
+  const [eticaretBaglantilari, setEticaretBaglantilariState] = useState<Record<string, EticaretBaglanti>>(() => ({
+    ...buildDefaultEticaretBaglantilari(),
+    ...kayitliVeri?.veri?.eticaretBaglantilari,
+  }));
+  const [eticaretSiparisleri, setEticaretSiparisleri] = useState<EticaretSiparis[]>(() => kayitliVeri?.veri?.eticaretSiparisleri ?? (demo ? DEFAULT_ETICARET_SIPARISLERI : []));
+  const [kargoBaglantilari, setKargoBaglantilariState] = useState<Record<string, BasitBaglanti>>(() => ({
+    ...buildDefaultBaglantilar(KARGO_FIRMALARI.map((f) => f.key)),
+    ...kayitliVeri?.veri?.kargoBaglantilari,
+  }));
+  const [defaultKargoFirmasi, setDefaultKargoFirmasi] = useState<string | null>(() => kayitliVeri?.veri?.defaultKargoFirmasi ?? null);
+  const [platformKargoEslemeleri, setPlatformKargoEslemeleriState] = useState<Record<string, string>>(() => kayitliVeri?.veri?.platformKargoEslemeleri ?? {});
+  const [firmaBilgileri, setFirmaBilgileriState] = useState<FirmaBilgileriData>(() =>
+    kayitliVeri?.veri?.firmaBilgileri ? { ...TEMIZ_FIRMA_BILGILERI, ...kayitliVeri?.veri.firmaBilgileri } : demo ? DEFAULT_FIRMA_BILGILERI : temizFirmaBilgileri(firmaOnBilgi),
   );
-  const [eticaretSiparisleri, setEticaretSiparisleri] = useState<EticaretSiparis[]>(DEFAULT_ETICARET_SIPARISLERI);
-  const [kargoBaglantilari, setKargoBaglantilariState] = useState<Record<string, BasitBaglanti>>(() =>
-    buildDefaultBaglantilar(KARGO_FIRMALARI.map((f) => f.key)),
+  const [genelAyarlar, setGenelAyarlarState] = useState<GenelAyarlarData>(() =>
+    kayitliVeri?.veri?.genelAyarlar ? { ...DEFAULT_GENEL_AYARLAR, ...kayitliVeri?.veri.genelAyarlar } : demo ? DEFAULT_GENEL_AYARLAR : temizGenelAyarlar(firmaOnBilgi),
   );
-  const [defaultKargoFirmasi, setDefaultKargoFirmasi] = useState<string | null>(null);
-  const [platformKargoEslemeleri, setPlatformKargoEslemeleriState] = useState<Record<string, string>>({});
-  const [firmaBilgileri, setFirmaBilgileriState] = useState<FirmaBilgileriData>(DEFAULT_FIRMA_BILGILERI);
-  const [genelAyarlar, setGenelAyarlarState] = useState<GenelAyarlarData>(DEFAULT_GENEL_AYARLAR);
-  const [activatedModules, setActivatedModules] = useState<Record<string, boolean>>(buildDefaultActivatedModules);
-  const [disaAktarimSablonlari, setDisaAktarimSablonlari] = useState<DisaAktarimSablonu[]>(DEFAULT_DISA_AKTARIM_SABLONLARI);
-  const [yazdirmaSablonlari, setYazdirmaSablonlari] = useState<YazdirmaSablonu[]>(DEFAULT_YAZDIRMA_SABLONLARI);
-  const [bordroKepKayitlari, setBordroKepKayitlari] = useState<Record<string, BordroKepKaydi>>({});
-  const [smsBaglantilari, setSmsBaglantilariState] = useState<Record<string, BasitBaglanti>>(() =>
-    buildDefaultBaglantilar(SMS_SAGLAYICILARI.map((s) => s.key)),
-  );
-  const [defaultSmsSaglayici, setDefaultSmsSaglayici] = useState<string | null>(null);
-  const [smsBildirimAyarlari, setSmsBildirimAyarlariState] = useState<SmsBildirimAyarlari>(DEFAULT_SMS_BILDIRIM);
+  const [activatedModules, setActivatedModules] = useState<Record<string, boolean>>(() => kayitliVeri?.veri?.activatedModules ?? buildDefaultActivatedModules());
+  const [disaAktarimSablonlari, setDisaAktarimSablonlari] = useState<DisaAktarimSablonu[]>(() => kayitliVeri?.veri?.disaAktarimSablonlari ?? (demo ? DEFAULT_DISA_AKTARIM_SABLONLARI : []));
+  const [yazdirmaSablonlari, setYazdirmaSablonlari] = useState<YazdirmaSablonu[]>(() => kayitliVeri?.veri?.yazdirmaSablonlari ?? (demo ? DEFAULT_YAZDIRMA_SABLONLARI : []));
+  const [bordroKepKayitlari, setBordroKepKayitlari] = useState<Record<string, BordroKepKaydi>>(() => kayitliVeri?.veri?.bordroKepKayitlari ?? {});
+  const [smsBaglantilari, setSmsBaglantilariState] = useState<Record<string, BasitBaglanti>>(() => ({
+    ...buildDefaultBaglantilar(SMS_SAGLAYICILARI.map((s) => s.key)),
+    ...kayitliVeri?.veri?.smsBaglantilari,
+  }));
+  const [defaultSmsSaglayici, setDefaultSmsSaglayici] = useState<string | null>(() => kayitliVeri?.veri?.defaultSmsSaglayici ?? null);
+  const [smsBildirimAyarlari, setSmsBildirimAyarlariState] = useState<SmsBildirimAyarlari>(() => ({ ...DEFAULT_SMS_BILDIRIM, ...kayitliVeri?.veri?.smsBildirimAyarlari }));
 
-  const [belgelerYuklenen, setBelgelerYuklenen] = useState<Record<string, string>[]>([]);
-  const [mesajlar, setMesajlar] = useState<MukellefMesaj[]>(DEFAULT_MESAJLAR);
+  const [ozelVeriler, setOzelVeriler] = useState<Record<string, unknown>>(() => kayitliVeri?.veri?.ozelVeriler ?? {});
+  const setOzelVeri = useCallback((anahtar: string, guncelle: (onceki: unknown) => unknown) => {
+    setOzelVeriler((prev) => ({ ...prev, [anahtar]: guncelle(prev[anahtar]) }));
+  }, []);
+  const [belgelerYuklenen, setBelgelerYuklenen] = useState<Record<string, string>[]>(() => kayitliVeri?.veri?.belgelerYuklenen ?? []);
+  const [mesajlar, setMesajlar] = useState<MukellefMesaj[]>(() => kayitliVeri?.veri?.mesajlar ?? (demo ? DEFAULT_MESAJLAR : []));
   const danismanTypingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [borclar, setBorclar] = useState<MukellefBorc[]>(DEFAULT_BORCLAR);
-  const [odemeGecmisi, setOdemeGecmisi] = useState<MukellefOdemeGecmisi[]>(DEFAULT_ODEME_GECMISI);
+  const [borclar, setBorclar] = useState<MukellefBorc[]>(() => kayitliVeri?.veri?.borclar ?? (demo ? DEFAULT_BORCLAR : []));
+  const [odemeGecmisi, setOdemeGecmisi] = useState<MukellefOdemeGecmisi[]>(() => kayitliVeri?.veri?.odemeGecmisi ?? (demo ? DEFAULT_ODEME_GECMISI : []));
 
   const [toasts, setToasts] = useState<ToastMsg[]>([]);
   const toastId = useRef(0);
@@ -790,25 +994,44 @@ export function MukellefStoreProvider({
   );
 
   const addReminder = useCallback<MukellefStoreValue["addReminder"]>(
-    (tur, gunSonra, tutar) => {
-      const palette = REMINDER_PALETTE[Math.floor(Math.random() * REMINDER_PALETTE.length)];
+    (input) => {
       setReminders((prev) => [
-        {
-          id: `reminder-${Date.now()}`,
-          badge: tur === "Tahsilat" ? "TH" : "ÖD",
-          bg: palette.bg,
-          fg: palette.fg,
-          gunSonra,
-          tur,
-          tutar,
-          tutarColor: tur === "Tahsilat" ? "#1E40AF" : "#059669",
-        },
         ...prev,
+        {
+          ...input,
+          id: `reminder-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          tamamlandi: false,
+          olusturmaTarihi: new Date().toISOString(),
+        },
       ]);
-      pushToast("Hatırlatıcı oluşturuldu.", "success");
+      pushToast("Hatırlatıcı oluşturuldu ve takvime işlendi.", "success");
     },
     [pushToast],
   );
+
+  const updateReminder = useCallback<MukellefStoreValue["updateReminder"]>((id, patch) => {
+    setReminders((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  }, []);
+
+  const tamamlaReminder = useCallback<MukellefStoreValue["tamamlaReminder"]>(
+    (id, tamamlandi = true) => {
+      setReminders((prev) =>
+        prev.map((r) =>
+          r.id === id
+            ? { ...r, tamamlandi, tamamlanmaTarihi: tamamlandi ? new Date().toISOString() : undefined }
+            : r,
+        ),
+      );
+      pushToast(tamamlandi ? "Hatırlatıcı tamamlandı." : "Hatırlatıcı yeniden açıldı.", "success");
+    },
+    [pushToast],
+  );
+
+  const erteleReminder = useCallback<MukellefStoreValue["erteleReminder"]>((ids, ms) => {
+    const bitis = Date.now() + ms;
+    const set = new Set(ids);
+    setReminders((prev) => prev.map((r) => (set.has(r.id) ? { ...r, erteleBitis: bitis } : r)));
+  }, []);
 
   const removeReminder = useCallback<MukellefStoreValue["removeReminder"]>(
     (id) => {
@@ -818,90 +1041,87 @@ export function MukellefStoreProvider({
     [pushToast],
   );
 
-  const resetReminders = useCallback<MukellefStoreValue["resetReminders"]>(() => {
-    setReminders(DEFAULT_REMINDERS);
-  }, []);
 
   const getDocumentRows = useCallback<MukellefStoreValue["getDocumentRows"]>(
     (moduleKey) => {
       if (documentRows[moduleKey]) return documentRows[moduleKey];
       const mod = DOCUMENT_MODULES[moduleKey];
-      return mod ? buildDocRows(mod.key, mod.listColumns) : [];
+      return demo && mod ? buildDocRows(mod.key, mod.listColumns) : [];
     },
-    [documentRows],
+    [documentRows, demo],
   );
 
   const addDocumentRow = useCallback<MukellefStoreValue["addDocumentRow"]>(
     (moduleKey, row) => {
       setDocumentRows((prev) => {
         const mod = DOCUMENT_MODULES[moduleKey];
-        const existing = prev[moduleKey] ?? (mod ? buildDocRows(mod.key, mod.listColumns) : []);
+        const existing = prev[moduleKey] ?? (demo && mod ? buildDocRows(mod.key, mod.listColumns) : []);
         return { ...prev, [moduleKey]: [row, ...existing] };
       });
     },
-    [],
+    [demo],
   );
 
   const deleteDocumentRow = useCallback<MukellefStoreValue["deleteDocumentRow"]>(
     (moduleKey, rowId) => {
       setDocumentRows((prev) => {
         const mod = DOCUMENT_MODULES[moduleKey];
-        const existing = prev[moduleKey] ?? (mod ? buildDocRows(mod.key, mod.listColumns) : []);
+        const existing = prev[moduleKey] ?? (demo && mod ? buildDocRows(mod.key, mod.listColumns) : []);
         return { ...prev, [moduleKey]: existing.filter((r) => r.__rowId !== rowId) };
       });
       pushToast("Kayıt silindi.", "info");
     },
-    [pushToast],
+    [pushToast, demo],
   );
 
   const updateDocumentRow = useCallback<MukellefStoreValue["updateDocumentRow"]>(
     (moduleKey, rowId, patch) => {
       setDocumentRows((prev) => {
         const mod = DOCUMENT_MODULES[moduleKey];
-        const existing = prev[moduleKey] ?? (mod ? buildDocRows(mod.key, mod.listColumns) : []);
+        const existing = prev[moduleKey] ?? (demo && mod ? buildDocRows(mod.key, mod.listColumns) : []);
         return { ...prev, [moduleKey]: existing.map((r) => (r.__rowId === rowId ? { ...r, ...patch } : r)) };
       });
     },
-    [],
+    [demo],
   );
 
   const getExtraRows = useCallback<MukellefStoreValue["getExtraRows"]>(
-    (key, seedRows) => extraRows[key] ?? seedRows,
-    [extraRows],
+    (key, seedRows) => extraRows[key] ?? (demo ? seedRows : []),
+    [extraRows, demo],
   );
 
   const addExtraRow = useCallback<MukellefStoreValue["addExtraRow"]>(
     (key, row, seedRows) => {
       setExtraRows((prev) => {
-        const existing = prev[key] ?? seedRows;
+        const existing = prev[key] ?? (demo ? seedRows : []);
         return { ...prev, [key]: [row, ...existing] };
       });
     },
-    [],
+    [demo],
   );
 
   const deleteExtraRow = useCallback<MukellefStoreValue["deleteExtraRow"]>(
     (key, rowId, seedRows) => {
       setExtraRows((prev) => {
-        const existing = prev[key] ?? seedRows;
+        const existing = prev[key] ?? (demo ? seedRows : []);
         return { ...prev, [key]: existing.filter((r) => r.__rowId !== rowId) };
       });
       pushToast("Kayıt silindi.", "info");
     },
-    [pushToast],
+    [pushToast, demo],
   );
 
   const updateExtraRow = useCallback<MukellefStoreValue["updateExtraRow"]>(
     (key, rowId, patch, seedRows) => {
       setExtraRows((prev) => {
-        const existing = prev[key] ?? seedRows;
+        const existing = prev[key] ?? (demo ? seedRows : []);
         return {
           ...prev,
           [key]: existing.map((r) => (r.__rowId === rowId ? { ...r, ...patch } : r)),
         };
       });
     },
-    [],
+    [demo],
   );
 
   const getKontorBalance = useCallback<MukellefStoreValue["getKontorBalance"]>(
@@ -1105,15 +1325,187 @@ export function MukellefStoreProvider({
     [borclar, pushToast],
   );
 
+  const cariler = useMemo<CariSecenek[]>(() => {
+    const rows = extraRows[CARI_STORE_KEY];
+    if (rows) {
+      return rows
+        .filter((r) => r["Cari Ünvan"])
+        .map((r) => ({
+          name: r["Cari Ünvan"],
+          vkn: r["Vergi/TC Kimlik No"] && r["Vergi/TC Kimlik No"] !== "—" ? r["Vergi/TC Kimlik No"] : "",
+          type: r.Tip ?? "",
+          status: "Aktif",
+          nextDue: "—",
+          kartTipi: r["Kart Tipi"] ?? "",
+          bakiye: r.Bakiye ?? "",
+        }));
+    }
+    return demo
+      ? demoCariler.map((m) => ({ ...m, kartTipi: "Müşteri ve Tedarikçi", bakiye: "0,00 ₺" }))
+      : [];
+  }, [extraRows, demo]);
+
+  // ---- Kalıcı kayıt (yalnızca gerçek müşteri hesaplarında, demo=false) ----
+  const kaliciVeri = useMemo<MukellefKaliciVeri>(
+    () => ({
+      reminders,
+      documentRows,
+      extraRows,
+      kontorBalances,
+      vergiTanimlari,
+      eFaturaEntegrator,
+      eFaturaBasvuru,
+      eArsivAyarlari,
+      eticaretBaglantilari,
+      eticaretSiparisleri,
+      kargoBaglantilari,
+      defaultKargoFirmasi,
+      platformKargoEslemeleri,
+      firmaBilgileri,
+      genelAyarlar,
+      activatedModules,
+      disaAktarimSablonlari,
+      yazdirmaSablonlari,
+      bordroKepKayitlari,
+      smsBaglantilari,
+      defaultSmsSaglayici,
+      smsBildirimAyarlari,
+      belgelerYuklenen,
+      mesajlar,
+      borclar,
+      odemeGecmisi,
+      ozelVeriler,
+    }),
+    [
+      reminders,
+      documentRows,
+      extraRows,
+      kontorBalances,
+      vergiTanimlari,
+      eFaturaEntegrator,
+      eFaturaBasvuru,
+      eArsivAyarlari,
+      eticaretBaglantilari,
+      eticaretSiparisleri,
+      kargoBaglantilari,
+      defaultKargoFirmasi,
+      platformKargoEslemeleri,
+      firmaBilgileri,
+      genelAyarlar,
+      activatedModules,
+      disaAktarimSablonlari,
+      yazdirmaSablonlari,
+      bordroKepKayitlari,
+      smsBaglantilari,
+      defaultSmsSaglayici,
+      smsBildirimAyarlari,
+      belgelerYuklenen,
+      mesajlar,
+      borclar,
+      odemeGecmisi,
+      ozelVeriler,
+    ],
+  );
+
+  const surumRef = useRef(kayitliVeri?.surum ?? 0);
+  const ilkVeriRef = useRef(kaliciVeri);
+  const bekleyenRef = useRef<MukellefKaliciVeri | null>(null);
+  const kaydediliyorRef = useRef(false);
+  const catismaRef = useRef(false);
+  const hataGosterildiRef = useRef(false);
+
+  const kaydet = useCallback(async () => {
+    if (kaydediliyorRef.current || catismaRef.current || !bekleyenRef.current) return;
+    const veri = bekleyenRef.current;
+    bekleyenRef.current = null;
+    kaydediliyorRef.current = true;
+    try {
+      const sonuc = await panelVerisiKaydet(veri, surumRef.current);
+      if (sonuc.ok) {
+        surumRef.current = sonuc.surum;
+        hataGosterildiRef.current = false;
+      } else if (sonuc.hata === "catisma") {
+        catismaRef.current = true;
+        pushToast("Verileriniz başka bir sekmede değişti; sayfa güncelleniyor...", "info");
+        setTimeout(() => window.location.reload(), 1500);
+      } else {
+        bekleyenRef.current = bekleyenRef.current ?? veri;
+        if (!hataGosterildiRef.current) {
+          hataGosterildiRef.current = true;
+          pushToast(
+            sonuc.hata === "oturum"
+              ? "Oturumunuz sona ermiş olabilir; değişikliklerin kaydedilmesi için tekrar giriş yapın."
+              : sonuc.hata === "boyut"
+                ? "Kayıt boyutu sınırı aşıldı; bazı değişiklikler kaydedilemedi."
+                : "Değişiklikler kaydedilemedi, otomatik olarak tekrar denenecek.",
+            "destructive",
+          );
+        }
+      }
+    } catch {
+      bekleyenRef.current = bekleyenRef.current ?? veri;
+    } finally {
+      kaydediliyorRef.current = false;
+    }
+  }, [pushToast]);
+
+  const kaydiDurdur = useCallback(() => {
+    const bekleyen = bekleyenRef.current;
+    catismaRef.current = true;
+    bekleyenRef.current = null;
+    return () => {
+      catismaRef.current = false;
+      bekleyenRef.current = bekleyenRef.current ?? bekleyen;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (demo) return;
+    if (kaliciVeri === ilkVeriRef.current) return;
+    bekleyenRef.current = kaliciVeri;
+    const t = setTimeout(() => void kaydet(), KAYIT_GECIKMESI_MS);
+    return () => clearTimeout(t);
+  }, [kaliciVeri, demo, kaydet]);
+
+  // Sekme gizlenirken / kapanırken bekleyen değişiklikleri hemen gönder;
+  // başarısız kayıtları periyodik olarak yeniden dene.
+  useEffect(() => {
+    if (demo) return;
+    const hemen = () => {
+      if (document.visibilityState === "hidden") void kaydet();
+    };
+    const uyar = (e: BeforeUnloadEvent) => {
+      if (bekleyenRef.current || kaydediliyorRef.current) {
+        void kaydet();
+        e.preventDefault();
+      }
+    };
+    const tekrar = setInterval(() => void kaydet(), 15_000);
+    document.addEventListener("visibilitychange", hemen);
+    window.addEventListener("beforeunload", uyar);
+    return () => {
+      document.removeEventListener("visibilitychange", hemen);
+      window.removeEventListener("beforeunload", uyar);
+      clearInterval(tekrar);
+    };
+  }, [demo, kaydet]);
+
   const value = useMemo<MukellefStoreValue>(
     () => ({
       destekTicketleri,
       updateTicketStatus,
       createTicket,
       reminders,
+      demo,
+      ozelVeriler,
+      kaydiDurdur,
+      setOzelVeri,
+      cariler,
       addReminder,
+      updateReminder,
       removeReminder,
-      resetReminders,
+      tamamlaReminder,
+      erteleReminder,
       documentRows,
       getDocumentRows,
       addDocumentRow,
@@ -1181,9 +1573,16 @@ export function MukellefStoreProvider({
       updateTicketStatus,
       createTicket,
       reminders,
+      demo,
+      ozelVeriler,
+      kaydiDurdur,
+      setOzelVeri,
+      cariler,
       addReminder,
+      updateReminder,
       removeReminder,
-      resetReminders,
+      tamamlaReminder,
+      erteleReminder,
       documentRows,
       getDocumentRows,
       addDocumentRow,

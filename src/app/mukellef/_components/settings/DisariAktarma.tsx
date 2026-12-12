@@ -8,6 +8,7 @@ import { useMukellefStore } from "@/lib/mukellef-store";
 import { downloadCsv } from "@/lib/utils";
 import { buildFaturaXml, downloadFaturaPdf, downloadXml, type InvoiceExportRow } from "@/lib/export-utils";
 import { genericModuleRows, mukellefler } from "@/lib/mock-data";
+import type { CariSecenek } from "@/lib/mukellef-store";
 
 /* ------------------------------------------------------------------ */
 /*  Cari Dışarı Aktarma                                                */
@@ -22,7 +23,18 @@ const CARI_COLUMNS = [
   { key: "Bakiye", label: "Bakiye" },
 ];
 
-function buildCariRows(tip: string) {
+function buildCariRows(tip: string, demo: boolean, cariler: CariSecenek[]) {
+  if (!demo) {
+    const gercek = cariler.map((c) => ({
+      Ünvan: c.name,
+      "Vergi No": c.vkn || "—",
+      Şehir: "—",
+      Telefon: "—",
+      Bakiye: c.bakiye || "—",
+      Tip: c.kartTipi.includes("Tedarikçi") && !c.kartTipi.includes("Müşteri") ? "Tedarikçi" : "Müşteri",
+    }));
+    return tip === "Tümü" ? gercek : gercek.filter((r) => r.Tip === tip);
+  }
   const rows = genericModuleRows("disari-aktarma-cari", ["Ünvan", "Vergi No", "Şehir", "Telefon", "Bakiye"], mukellefler.length).map(
     (r, i) => ({
       ...r,
@@ -39,7 +51,9 @@ function CariDisariAktarma() {
   const [tip, setTip] = useState("Tümü");
   const [format, setFormat] = useState<"Excel" | "CSV">("Excel");
 
-  const rows = useMemo(() => buildCariRows(tip), [tip]);
+  const demo = store?.demo ?? true;
+  const cariler = store?.cariler;
+  const rows = useMemo(() => buildCariRows(tip, demo, cariler ?? []), [tip, demo, cariler]);
 
   const exportNow = () => {
     downloadCsv(`cari-disari-aktarma.${format === "Excel" ? "xlsx.csv" : "csv"}`, rows, CARI_COLUMNS);
@@ -109,7 +123,8 @@ const STOK_COLUMNS = [
 
 const DEPO_OPTIONS = ["Tümü", "Merkez Depo", "Şube Depo"];
 
-function buildStokRows(depo: string) {
+function buildStokRows(depo: string, demo: boolean) {
+  if (!demo) return [];
   const rows = genericModuleRows("disari-aktarma-stok", ["Ürün Kodu", "Ürün Adı", "Stok", "Tutar"], 24).map((r, i) => ({
     ...r,
     Depo: DEPO_OPTIONS[1 + (i % 2)],
@@ -123,7 +138,8 @@ function StokDisariAktarma() {
   const [depo, setDepo] = useState("Tümü");
   const [format, setFormat] = useState<"Excel" | "CSV">("Excel");
 
-  const rows = useMemo(() => buildStokRows(depo), [depo]);
+  const demo = store?.demo ?? true;
+  const rows = useMemo(() => buildStokRows(depo, demo), [depo, demo]);
 
   const exportNow = () => {
     downloadCsv(`stok-disari-aktarma.${format === "Excel" ? "xlsx.csv" : "csv"}`, rows, STOK_COLUMNS);

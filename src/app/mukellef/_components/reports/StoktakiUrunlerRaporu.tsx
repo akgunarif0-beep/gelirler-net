@@ -2,7 +2,8 @@
 
 import { Info } from "lucide-react";
 import { StatTile } from "@/components/ui/Charts";
-import { genericModuleRows } from "@/lib/mock-data";
+import { genericModuleRowsDemo } from "@/lib/mock-data";
+import { useDemoIcerik } from "@/lib/mukellef-store";
 import { ReportTable } from "./reportUtils";
 
 const COLUMNS = [
@@ -15,7 +16,8 @@ const COLUMNS = [
 ];
 
 export function StoktakiUrunlerRaporu() {
-  const rows = genericModuleRows("rapor-stok-urunler", ["Ürün Kodu", "Ürün Adı", "Stok"], 30).map((r, i) => {
+  const demo = useDemoIcerik();
+  const rows = genericModuleRowsDemo(demo, "rapor-stok-urunler", ["Ürün Kodu", "Ürün Adı", "Stok"], 30).map((r, i) => {
     const birimMaliyet = 45 + (i % 12) * 37;
     const stok = Number(r.Stok);
     return {

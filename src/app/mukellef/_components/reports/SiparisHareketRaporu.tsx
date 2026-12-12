@@ -1,6 +1,7 @@
 "use client";
 
-import { genericModuleRows } from "@/lib/mock-data";
+import { genericModuleRowsDemo } from "@/lib/mock-data";
+import { useDemoIcerik } from "@/lib/mukellef-store";
 import { ReportTable } from "./reportUtils";
 
 const COLUMNS = [
@@ -13,7 +14,8 @@ const COLUMNS = [
 ];
 
 export function SiparisHareketRaporu() {
-  const rows = genericModuleRows("rapor-siparis-hareket", ["Sipariş No", "Müşteri", "Tarih", "Tutar", "Durum"], 26).map(
+  const demo = useDemoIcerik();
+  const rows = genericModuleRowsDemo(demo, "rapor-siparis-hareket", ["Sipariş No", "Müşteri", "Tarih", "Tutar", "Durum"], 26).map(
     (r, i) => ({
       ...r,
       "Kalem Adedi": String(1 + (i % 6)),

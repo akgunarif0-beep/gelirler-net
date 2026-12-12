@@ -5,6 +5,7 @@ import { MUKELLEF_NAV } from "@/lib/nav-config";
 import type { Session } from "@/lib/auth";
 import { Sidebar } from "@/components/panel/Sidebar";
 import { MukellefHeader } from "./MukellefHeader";
+import { HatirlaticiPopup } from "./Hatirlaticilar";
 
 export function MukellefShell({
   session,
@@ -32,6 +33,7 @@ export function MukellefShell({
           onToggleCollapsed={() => setCollapsed((v) => !v)}
         />
         <main className="flex-1 overflow-y-auto px-7 py-6">{children}</main>
+        <HatirlaticiPopup />
       </div>
     </div>
   );

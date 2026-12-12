@@ -5,7 +5,6 @@ import { ChevronRight, Receipt } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Toggle } from "@/components/ui/Toggle";
 import { useMukellefStore } from "@/lib/mukellef-store";
-import { mukellefler } from "@/lib/mock-data";
 import { KATEGORILER, seedRowsFor } from "../tanimlar/Filtreler";
 import { PROJE_TANIMLARI_SEED, PROJE_TANIMLARI_STORE_KEY } from "../tanimlar/ProjeTanimlari";
 import { inputClass, primaryButtonClass } from "../tanimlar/shared";
@@ -263,7 +262,7 @@ export function GiderEkle() {
                 <span className="font-medium text-foreground">Cari</span>
                 <select value={cari} onChange={(e) => setCari(e.target.value)} className={inputClass}>
                   <option value="">Kayıt Seçilmedi</option>
-                  {mukellefler.map((m) => (
+                  {(store?.cariler ?? []).map((m) => (
                     <option key={m.name} value={m.name}>
                       {m.name}
                     </option>

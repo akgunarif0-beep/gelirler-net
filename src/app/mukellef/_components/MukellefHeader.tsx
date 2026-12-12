@@ -23,7 +23,8 @@ import { MUKELLEF_NAV, flattenNav } from "@/lib/nav-config";
 import type { Session } from "@/lib/auth";
 import { getLisansDurumu } from "@/lib/lisans";
 import { logout } from "@/app/actions/auth";
-import { useMukellefStore } from "@/lib/mukellef-store";
+import { kalanGun, useMukellefStore } from "@/lib/mukellef-store";
+import { HatirlaticiRozet, TakvimModal, siraliHatirlaticilar, tarihEtiketi } from "./Hatirlaticilar";
 import { ETICARET_PLATFORMLARI } from "@/lib/eticaret-entegrasyonlari";
 import { useMarketTeklifleri } from "@/lib/teklif-talep-store";
 import { Modal } from "@/components/ui/Modal";
@@ -104,19 +105,6 @@ function initials(name: string) {
     .join("");
 }
 
-function buildMonthGrid(reference: Date) {
-  const year = reference.getFullYear();
-  const month = reference.getMonth();
-  const firstOfMonth = new Date(year, month, 1);
-  // Monday-first weekday index (0 = Monday ... 6 = Sunday)
-  const startOffset = (firstOfMonth.getDay() + 6) % 7;
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const cells: (number | null)[] = [];
-  for (let i = 0; i < startOffset; i++) cells.push(null);
-  for (let d = 1; d <= daysInMonth; d++) cells.push(d);
-  while (cells.length % 7 !== 0) cells.push(null);
-  return cells;
-}
 
 export function MukellefHeader({
   session,
@@ -138,7 +126,10 @@ export function MukellefHeader({
   const [addOpen, setAddOpen] = useState(false);
   const [addTarget, setAddTarget] = useState(QUICK_ADD_TARGETS[0]?.href ?? "");
 
-  const reminders = store?.reminders ?? [];
+  // Bildirimlerde: tamamlanmamış ve 7 gün içinde (ya da gecikmiş) hatırlatıcılar
+  const reminders = siraliHatirlaticilar(
+    (store?.reminders ?? []).filter((r) => !r.tamamlandi && kalanGun(r.tarih) <= 7),
+  );
   // Destek ekibinin yanıt verdiği (müşterinin okuması beklenen) talepler
   const openTicketsList = store?.destekTicketleri.filter((t) => t.status === "Cevaplandı") ?? [];
   const openTickets = openTicketsList.length;
@@ -146,11 +137,6 @@ export function MukellefHeader({
   const yeniSiparisler = (store?.eticaretSiparisleri ?? []).filter((s) => s.durum === "Yeni");
   const yanitlananTeklifler = teklifler.filter((t) => t.durum === "Yanıtlandı" && !t.musteriGordu);
 
-  const today = new Date();
-  const cells = buildMonthGrid(today);
-  const monthLabel = today.toLocaleDateString("tr-TR", { month: "long", year: "numeric" });
-  const reminderDaysAhead = new Set(reminders.map((r) => r.gunSonra));
-  const weekdayLabels = ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"];
 
   const goTo = (href: string) => {
     router.push(href);
@@ -361,20 +347,16 @@ export function MukellefHeader({
                         tabIndex={0}
                         onClick={() => {
                           setNotifOpen(false);
-                          router.push("/mukellef/nakit/kasa-ve-bankalar");
+                          setCalendarOpen(true);
                         }}
                         className="group flex items-center gap-2.5 rounded-lg px-2 py-2 hover:bg-muted-bg"
                       >
-                        <div
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
-                          style={{ background: r.bg, color: r.fg }}
-                        >
-                          {r.badge}
-                        </div>
+                        <HatirlaticiRozet tur={r.tur} />
                         <div className="min-w-0 flex-1">
-                          <div className="text-[10.5px] font-bold tracking-wide text-muted-text">{r.gunSonra} gün sonra</div>
-                          <div className="text-[12.5px] text-foreground">
-                            {r.tur}: <b style={{ color: r.tutarColor }}>{r.tutar}</b>
+                          <div className="text-[10.5px] font-bold tracking-wide text-muted-text">{tarihEtiketi(r.tarih)}</div>
+                          <div className="truncate text-[12.5px] text-foreground">
+                            {r.baslik || r.tur}
+                            {r.tutar ? <b className="ml-1 text-primary">{r.tutar}</b> : null}
                           </div>
                         </div>
                         <button
@@ -414,43 +396,7 @@ export function MukellefHeader({
         </form>
       </div>
 
-      {calendarOpen ? (
-        <Modal title="Takvim" onClose={() => setCalendarOpen(false)} maxWidth="max-w-sm">
-          <div className="flex flex-col gap-3">
-            <span className="text-center text-sm font-bold capitalize text-foreground">{monthLabel}</span>
-            <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-muted-text">
-              {weekdayLabels.map((w) => (
-                <span key={w}>{w}</span>
-              ))}
-            </div>
-            <div className="grid grid-cols-7 gap-1">
-              {cells.map((day, i) => {
-                if (day == null) return <span key={i} />;
-                const isToday = day === today.getDate();
-                const daysFromToday = day - today.getDate();
-                const hasReminder = reminderDaysAhead.has(daysFromToday);
-                return (
-                  <div
-                    key={i}
-                    className={cn(
-                      "relative flex h-8 items-center justify-center rounded-lg text-xs",
-                      isToday ? "bg-primary font-bold text-white" : "text-foreground hover:bg-muted-bg",
-                    )}
-                  >
-                    {day}
-                    {hasReminder && !isToday ? (
-                      <span className="absolute bottom-1 h-1 w-1 rounded-full bg-destructive" />
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-            <div className="rounded-lg bg-muted-bg px-3 py-2 text-xs text-muted-text">
-              Noktalı günlerde {reminders.length} hatırlatıcınız var.
-            </div>
-          </div>
-        </Modal>
-      ) : null}
+      {calendarOpen ? <TakvimModal onClose={() => setCalendarOpen(false)} /> : null}
 
       {addOpen ? (
         <Modal title="Hızlı Ekle" onClose={() => setAddOpen(false)} maxWidth="max-w-sm">

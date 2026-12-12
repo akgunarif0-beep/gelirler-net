@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { Toggle } from "@/components/ui/Toggle";
 import { useMukellefStore, type DovizKuru } from "@/lib/mukellef-store";
 import { KDV_OPTIONS } from "@/lib/document-modules";
+import { IcerikSifirlaBolumu } from "./IcerikSifirla";
 
 function Section({
   title,
@@ -254,6 +255,7 @@ export function GenelAyarlar() {
   };
 
   return (
+    <>
     <form onSubmit={save} className="flex flex-col gap-4 pb-4">
       <Section title="Genel Ayarlar" description="Yetkili iletişim bilgileri, dil ve para birimi tercihleri.">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -540,5 +542,7 @@ export function GenelAyarlar() {
         {!dirty && !saving ? <span className="text-xs text-muted-text">Tüm değişiklikler kaydedildi.</span> : null}
       </div>
     </form>
+    <IcerikSifirlaBolumu />
+    </>
   );
 }

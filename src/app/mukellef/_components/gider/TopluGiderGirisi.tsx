@@ -67,7 +67,7 @@ function dosyaAdindanAciklama(dosyaAdi: string): string {
     .join(" ");
 }
 
-function kuyrukKalemiUret(file: File): KuyrukKalemi {
+function kuyrukKalemiUret(file: File, demo: boolean): KuyrukKalemi {
   const seed = seedFromFile(file);
   const tedarikciIdx = seed % mukellefler.length;
   const tutar = 45 + (seed % 48500) / 100; // ~45,00 – 530,00 ₺ aralığında, dosyaya özel sabit tutar
@@ -81,7 +81,8 @@ function kuyrukKalemiUret(file: File): KuyrukKalemi {
   return {
     id: `kuyruk-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     dosyaAdi: file.name,
-    tedarikci: mukellefler[tedarikciIdx]?.name ?? "—",
+    // Demo dışında tedarikçi otomatik atanmaz; kullanıcı kendi carilerinden seçer.
+    tedarikci: demo ? (mukellefler[tedarikciIdx]?.name ?? "—") : "",
     tutar: tutar.toFixed(2),
     tarih: `${tarihObj.getFullYear()}-${pad(tarihObj.getMonth() + 1)}-${pad(tarihObj.getDate())}`,
     kdvOran,
@@ -112,7 +113,7 @@ export function TopluGiderGirisi() {
     // Gerçek bir AI/OCR servisine istek yokken dahi kullanıcıya "işleniyor"
     // hissi vermek için kısa bir gecikme simüle edilir.
     window.setTimeout(() => {
-      const yeniKalemler = files.map(kuyrukKalemiUret);
+      const yeniKalemler = files.map((f) => kuyrukKalemiUret(f, store?.demo ?? true));
       setKuyruk((prev) => [...prev, ...yeniKalemler]);
       setIsProcessing(false);
       store?.pushToast(
@@ -257,7 +258,8 @@ export function TopluGiderGirisi() {
                       onChange={(e) => kalemGuncelle(k.id, { tedarikci: e.target.value })}
                       className={inputClass}
                     >
-                      {mukellefler.map((m) => (
+                      <option value="">Tedarikçi seçin</option>
+                      {(store?.cariler ?? []).map((m) => (
                         <option key={m.name} value={m.name}>
                           {m.name}
                         </option>
