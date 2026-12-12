@@ -327,39 +327,107 @@ export async function teklifPdfOlustur(veri: TeklifVerisi, firma: TeklifFirma): 
     enGenisEtiket = Math.max(enGenisEtiket, doc.getTextWidth(r.e));
   }
   const etiketX = degerX - enGenisDeger - 3;
-  const aciklamaW = Math.min(112, etiketX - enGenisEtiket - 6 - M);
-  doc.setFontSize(8.2);
-  const aciklamaSatirlari = (doc.splitTextToSize(veri.aciklama || "", aciklamaW - 4) as string[]).slice(0, 40);
-  const aciklamaH = Math.max(28, 9 + aciklamaSatirlari.length * 3.7);
-  const toplamH = toplamSatirlari.length * 4.4 + 4;
-  const blokH = Math.max(aciklamaH, toplamH) + 2;
 
-  if (y + blokH > altSinir) {
+  const yeniSayfa = () => {
     altBilgi(sayfa);
     doc.addPage();
     sayfa += 1;
     y = ustBilgi();
-  }
-  const by = y + 1.5;
-  doc.setDrawColor(...CIZGI);
-  doc.setLineWidth(0.25);
-  doc.rect(M, by, aciklamaW, aciklamaH);
-  yazi("Teklif Açıklaması :", M + 2, by + 4.6, { boyut: 8.2, kalin: true });
-  if (aciklamaSatirlari.length) {
-    doc.setFont(FONT, "normal");
-    doc.setFontSize(8.2);
-    doc.setTextColor(0, 0, 0);
-    doc.text(aciklamaSatirlari, M + 2, by + 9.2);
-  }
+  };
 
-  let ty = by + 4.4;
+  // 1) Toplamlar — tablonun altında, sağda
+  const toplamH = toplamSatirlari.length * 4.4 + 4;
+  if (y + toplamH + 2 > altSinir) yeniSayfa();
+  const tby = y + 1.5;
   doc.setDrawColor(150, 150, 150);
-  doc.line(M + aciklamaW + 8, by, M + CW, by);
+  doc.setLineWidth(0.25);
+  doc.line(etiketX - enGenisEtiket - 4, tby, M + CW, tby);
+  let ty = tby + 4.4;
   for (const r of toplamSatirlari) {
     yazi(r.e, etiketX, ty, { boyut: 8.2, kalin: true, hiza: "right" });
     yazi(r.d, degerX, ty, { boyut: r.kalin ? 8.8 : 8.2, kalin: r.kalin, hiza: "right" });
     ty += 4.4;
   }
+  y = tby + toplamH + 3;
+
+  // 2) Teklif açıklaması (her satır bir madde) ve 3) ödeme bilgileri — tam genişlik
+  const kutu = (baslik: string, satirlar: string[], maddeli: boolean) => {
+    const temiz = satirlar.map((x) => x.trim()).filter(Boolean);
+    if (temiz.length === 0) return;
+    const icGenislik = CW - 6;
+    doc.setFont(FONT, "normal");
+    doc.setFontSize(8.2);
+    // Her madde, satır kaydırmasında girintili devam eder.
+    const bloklar = temiz.map((metin) => {
+      const yalin = maddeli ? metin.replace(/^([-*•·]|\d+[.)])\s*/, "") : metin;
+      return doc.splitTextToSize(yalin, maddeli ? icGenislik - 4 : icGenislik) as string[];
+    });
+    const satirH = 3.7;
+    let kalan = bloklar;
+    let ilk = true;
+    let tazeSayfa = false;
+    // Kısa bir kutu (ör. IBAN bilgileri) sayfa sonunda bölünmez, bütün olarak
+    // sonraki sayfaya taşınır.
+    const toplamH = bloklar.reduce((t, b) => t + b.length * satirH + (maddeli ? 0.8 : 0), 0);
+    if (toplamH <= 60 && toplamH > altSinir - y - 9) {
+      yeniSayfa();
+      tazeSayfa = true;
+    }
+    while (kalan.length) {
+      // Bu sayfaya sığan madde sayısı
+      const bosluk = altSinir - y - 9;
+      let sigan = 0;
+      let h = 0;
+      for (const b of kalan) {
+        const bh = b.length * satirH + (maddeli ? 0.8 : 0);
+        if (h + bh > bosluk) break;
+        h += bh;
+        sigan += 1;
+      }
+      if (sigan === 0) {
+        if (!tazeSayfa) {
+          yeniSayfa();
+          tazeSayfa = true;
+          continue;
+        }
+        // Tek madde bile boş sayfaya sığmıyorsa sığan kısmı yazılır.
+        const maxSatir = Math.max(1, Math.floor(bosluk / satirH));
+        kalan = [kalan[0].slice(0, maxSatir), ...kalan.slice(1)];
+        sigan = 1;
+        h = kalan[0].length * satirH;
+      }
+      tazeSayfa = false;
+      const parca = kalan.slice(0, sigan);
+      const kutuH = h + 9;
+      doc.setDrawColor(...CIZGI);
+      doc.setLineWidth(0.25);
+      doc.rect(M, y, CW, kutuH);
+      yazi(ilk ? baslik : `${baslik} (devam)`, M + 3, y + 5, { boyut: 8.4, kalin: true });
+      let iy = y + 9.6;
+      doc.setFont(FONT, "normal");
+      doc.setFontSize(8.2);
+      doc.setTextColor(0, 0, 0);
+      for (const b of parca) {
+        if (maddeli) {
+          doc.text("•", M + 4, iy);
+          doc.text(b, M + 7.5, iy);
+        } else {
+          doc.text(b, M + 3, iy);
+        }
+        iy += b.length * satirH + (maddeli ? 0.8 : 0);
+      }
+      y += kutuH + 3;
+      kalan = kalan.slice(sigan);
+      ilk = false;
+      if (kalan.length) {
+        yeniSayfa();
+        tazeSayfa = true;
+      }
+    }
+  };
+
+  kutu("Teklif Açıklaması", (veri.aciklama || "").split(/\r?\n/), true);
+  kutu("Ödeme Bilgileri", (veri.odemeBilgileri || "").split(/\r?\n/), false);
 
   altBilgi(sayfa);
   return doc;

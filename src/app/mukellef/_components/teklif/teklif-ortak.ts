@@ -8,6 +8,8 @@ export interface TeklifTasarim extends TeklifVeren {
   logoDataUrl: string | null;
   /** Yeni teklifte "Teklif Açıklaması" alanına otomatik yazılan metin */
   varsayilanAciklama: string;
+  /** Yeni teklifte "Ödeme Bilgileri" alanına otomatik yazılan metin (banka, IBAN) */
+  varsayilanOdemeBilgileri: string;
 }
 
 export const TEKLIF_TASARIM_ANAHTARI = "teklif/tasarim";
@@ -29,6 +31,7 @@ function varsayilanTasarim(store: MukellefStoreValue | null): TeklifTasarim {
     altBilgi: "",
     logoDataUrl: store?.genelAyarlar?.logoDataUrl ?? null,
     varsayilanAciklama: "",
+    varsayilanOdemeBilgileri: f?.bankaHesap ?? "",
   };
 }
 

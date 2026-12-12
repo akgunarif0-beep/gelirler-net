@@ -209,6 +209,9 @@ function TeklifFormu({ duzenleId }: { duzenleId: string | null }) {
   const [kalemler, setKalemler] = useState<KalemForm[]>(() => (ilk ? kalemFormlari(ilk) : [yeniKalem()]));
   const [altIskonto, setAltIskonto] = useState(ilk?.altIskonto ? String(ilk.altIskonto) : "");
   const [aciklama, setAciklama] = useState(() => ilk?.aciklama ?? tasarim.varsayilanAciklama ?? "");
+  const [odemeBilgileri, setOdemeBilgileri] = useState(
+    () => ilk?.odemeBilgileri ?? tasarim.varsayilanOdemeBilgileri ?? "",
+  );
 
   const doviz = CURRENCY_OPTIONS[dovizIdx];
 
@@ -269,6 +272,7 @@ function TeklifFormu({ duzenleId }: { duzenleId: string | null }) {
       })),
     altIskonto: sayi(altIskonto),
     aciklama: aciklama.trim(),
+    odemeBilgileri: odemeBilgileri.trim(),
   });
 
   const toplam = useMemo(
@@ -312,6 +316,7 @@ function TeklifFormu({ duzenleId }: { duzenleId: string | null }) {
     setKalemler([yeniKalem()]);
     setAltIskonto("");
     setAciklama(tasarim.varsayilanAciklama ?? "");
+    setOdemeBilgileri(tasarim.varsayilanOdemeBilgileri ?? "");
   };
 
   /** Teklifteki yeni müşteriyi Cari Listesi'ne ekler. */
@@ -779,9 +784,22 @@ function TeklifFormu({ duzenleId }: { duzenleId: string | null }) {
             onChange={(e) => setAciklama(e.target.value)}
             rows={6}
             maxLength={3000}
-            placeholder="Teklif çıktısının altında görünecek açıklama: ödeme koşulları, teslim süresi, garanti, banka bilgileri vb."
+            placeholder={"Her satır PDF'te ayrı bir madde olarak yazdırılır, ör.\nTüm sistemler anlaşma sonrasında 7 iş günü içinde kurulur.\nPersonel eğitimi verilecektir."}
             className={`${inputClass} resize-y`}
           />
+          <span className="text-[11px] text-muted-text">Her satır teklif çıktısında ayrı bir madde (•) olarak görünür.</span>
+          <span className="mt-2 text-sm font-bold text-foreground">Ödeme Bilgileri</span>
+          <textarea
+            value={odemeBilgileri}
+            onChange={(e) => setOdemeBilgileri(e.target.value)}
+            rows={3}
+            maxLength={1500}
+            placeholder={"Ör.\nBanka: Örnek Bankası — Şube: Trabzon\nIBAN: TR00 0000 0000 0000 0000 0000 00\nHesap Sahibi: Firma Ünvanı"}
+            className={`${inputClass} resize-y font-mono text-[13px]`}
+          />
+          <span className="text-[11px] text-muted-text">
+            Teklif çıktısının en altında ayrı bir kutuda görünür. Varsayılanını Teklif Tasarımı&apos;ndan ayarlayabilirsiniz.
+          </span>
         </Card>
 
         <Card className="flex flex-col gap-2 text-sm">

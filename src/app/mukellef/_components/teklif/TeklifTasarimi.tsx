@@ -61,7 +61,14 @@ const ALANLAR: { anahtar: keyof TeklifTasarim; etiket: string; ipucu?: string; g
   {
     anahtar: "varsayilanAciklama",
     etiket: "Varsayılan Teklif Açıklaması",
-    ipucu: "Yeni teklifte açıklama alanına otomatik yazılır (ödeme koşulları, banka bilgileri vb.)",
+    ipucu: "Yeni teklifte açıklama alanına otomatik yazılır. Her satır çıktıda ayrı bir madde olur.",
+    genis: true,
+    cok: true,
+  },
+  {
+    anahtar: "varsayilanOdemeBilgileri",
+    etiket: "Ödeme / Banka Bilgileri",
+    ipucu: "Her teklifin en altında \"Ödeme Bilgileri\" kutusunda görünür (banka, IBAN, hesap sahibi vb.)",
     genis: true,
     cok: true,
   },
@@ -163,7 +170,7 @@ export function TeklifTasarimModal({ onClose }: { onClose: () => void }) {
               <span className="font-medium text-foreground">{a.etiket}</span>
               {a.cok ? (
                 <textarea
-                  rows={a.anahtar === "varsayilanAciklama" ? 4 : 2}
+                  rows={a.anahtar === "adres" ? 2 : 4}
                   value={String(taslak[a.anahtar] ?? "")}
                   onChange={(e) => setTaslak((t) => ({ ...t, [a.anahtar]: e.target.value }))}
                   className={`${inputClass} resize-y`}

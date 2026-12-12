@@ -64,6 +64,8 @@ export interface TeklifVerisi {
   altIskonto: number;
   /** Teklifin altındaki açıklama alanı */
   aciklama: string;
+  /** Ödeme / banka (IBAN) bilgileri — açıklamanın altında ayrı kutuda */
+  odemeBilgileri?: string;
 }
 
 export interface TeklifSatirHesabi {
