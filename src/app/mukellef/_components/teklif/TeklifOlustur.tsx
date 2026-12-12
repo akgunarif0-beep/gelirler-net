@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { FileText, Plus, RefreshCw, Save, Search, User, UserPlus, X } from "lucide-react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { FileText, Pencil, Plus, RefreshCw, Save, Search, User, UserPlus, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { CARI_STORE_KEY, useMukellefStore, type CariSecenek } from "@/lib/mukellef-store";
 import { PRODUCT_CATALOG, BIRIM_OPTIONS, KDV_OPTIONS, CURRENCY_OPTIONS } from "@/lib/document-modules";
@@ -117,14 +119,51 @@ function cariyiMusteriyeCevir(m: CariSecenek): TeklifMusteri {
 const kucukInput =
   "rounded-lg border border-border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary";
 
+/** Kayıtlı teklifin form alanlarına çevrilmiş hali */
+function kalemFormlari(v: TeklifVerisi): KalemForm[] {
+  const k = v.kalemler.map((x) => ({
+    ...yeniKalem(x.kdvOran),
+    urun: x.urun,
+    aciklama: x.aciklama,
+    birim: x.birim,
+    miktar: String(x.miktar),
+    birimFiyat: String(x.birimFiyat),
+    iskontoOran: x.iskontoOran ? String(x.iskontoOran) : "",
+  }));
+  return k.length ? k : [yeniKalem()];
+}
+
+/** /mukellef/teklif/teklif-olustur?duzenle=<kayıt> ile kayıtlı teklif düzenlenir. */
 export function TeklifOlustur() {
+  const duzenleId = useSearchParams().get("duzenle");
+  return <TeklifFormu key={duzenleId ?? "yeni"} duzenleId={duzenleId} />;
+}
+
+function TeklifFormu({ duzenleId }: { duzenleId: string | null }) {
   const store = useMukellefStore();
+  const router = useRouter();
   const demo = store?.demo ?? true;
   const [tasarim] = useTeklifTasarim();
 
+  // Düzenlenen kayıt (varsa) — form yalnızca açılışta bundan doldurulur.
+  const [duzenlenen] = useState<{ rowId: string; veri: TeklifVerisi } | null>(() => {
+    if (!duzenleId) return null;
+    const row = (store?.getExtraRows(TEKLIF_LISTESI_STORE_KEY, []) ?? []).find((r) => r.__rowId === duzenleId);
+    if (!row?.Veri) return null;
+    try {
+      return { rowId: duzenleId, veri: JSON.parse(row.Veri) as TeklifVerisi };
+    } catch {
+      return null;
+    }
+  });
+  const ilk = duzenlenen?.veri ?? null;
+
   const mevcutNolar = useMemo(
-    () => (store?.getExtraRows(TEKLIF_LISTESI_STORE_KEY, []) ?? []).map((r) => r["Teklif No"] ?? ""),
-    [store],
+    () =>
+      (store?.getExtraRows(TEKLIF_LISTESI_STORE_KEY, []) ?? [])
+        .filter((r) => r.__rowId !== duzenlenen?.rowId)
+        .map((r) => r["Teklif No"] ?? ""),
+    [store, duzenlenen?.rowId],
   );
 
   // Ürün önerileri: stok kartları (demo'da örnek katalog da)
@@ -142,7 +181,7 @@ export function TeklifOlustur() {
   }, [store, demo]);
 
   // Teklif Alan (müşteri): cariden seçilebilir ya da elle girilebilir
-  const [alan, setAlan] = useState<TeklifMusteri>(BOS_MUSTERI);
+  const [alan, setAlan] = useState<TeklifMusteri>(() => ilk?.musteri ?? BOS_MUSTERI);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [cariyeKaydet, setCariyeKaydet] = useState(true);
   const musteriQuery = alan.unvan;
@@ -156,20 +195,20 @@ export function TeklifOlustur() {
   const yeniMusteri = alan.unvan.trim().length > 0 && !kayitliCari;
   const alanGuncelle = (patch: Partial<TeklifMusteri>) => setAlan((a) => ({ ...a, ...patch }));
 
-  const [teklifNo, setTeklifNo] = useState(() => sonrakiTeklifNo(mevcutNolar));
-  const [teklifTarihi, setTeklifTarihi] = useState(yerelSimdi);
-  const [vadeSecim, setVadeSecim] = useState(7);
-  const [vadeTarihi, setVadeTarihi] = useState(() => gunEkle(yerelSimdi(), 7));
-  const [dovizIdx, setDovizIdx] = useState(0);
-  const [proje, setProje] = useState("Genel");
-  const [temsilci, setTemsilci] = useState(store?.genelAyarlar?.contactName ?? "");
-  const [lokasyon, setLokasyon] = useState("Merkez");
-  const [termin, setTermin] = useState("");
-  const [gecerlilikSure, setGecerlilikSure] = useState("7");
-  const [gecerlilikBirim, setGecerlilikBirim] = useState<"İş Günü" | "Gün">("İş Günü");
-  const [kalemler, setKalemler] = useState<KalemForm[]>(() => [yeniKalem()]);
-  const [altIskonto, setAltIskonto] = useState("");
-  const [aciklama, setAciklama] = useState(() => tasarim.varsayilanAciklama ?? "");
+  const [teklifNo, setTeklifNo] = useState(() => ilk?.teklifNo ?? sonrakiTeklifNo(mevcutNolar));
+  const [teklifTarihi, setTeklifTarihi] = useState(() => ilk?.teklifTarihi ?? yerelSimdi());
+  const [vadeSecim, setVadeSecim] = useState(ilk ? -1 : 7);
+  const [vadeTarihi, setVadeTarihi] = useState(() => ilk?.vadeTarihi ?? gunEkle(yerelSimdi(), 7));
+  const [dovizIdx, setDovizIdx] = useState(() => Math.max(0, CURRENCY_OPTIONS.indexOf(ilk?.doviz ?? "TRY")));
+  const [proje, setProje] = useState(ilk?.proje ?? "Genel");
+  const [temsilci, setTemsilci] = useState(ilk?.temsilci ?? store?.genelAyarlar?.contactName ?? "");
+  const [lokasyon, setLokasyon] = useState(ilk?.lokasyon ?? "Merkez");
+  const [termin, setTermin] = useState(ilk?.termin ?? "");
+  const [gecerlilikSure, setGecerlilikSure] = useState(ilk ? String(ilk.gecerlilikSure) : "7");
+  const [gecerlilikBirim, setGecerlilikBirim] = useState<"İş Günü" | "Gün">(ilk?.gecerlilikBirim ?? "İş Günü");
+  const [kalemler, setKalemler] = useState<KalemForm[]>(() => (ilk ? kalemFormlari(ilk) : [yeniKalem()]));
+  const [altIskonto, setAltIskonto] = useState(ilk?.altIskonto ? String(ilk.altIskonto) : "");
+  const [aciklama, setAciklama] = useState(() => ilk?.aciklama ?? tasarim.varsayilanAciklama ?? "");
 
   const doviz = CURRENCY_OPTIONS[dovizIdx];
 
@@ -318,10 +357,7 @@ export function TeklifOlustur() {
     if (yeniMusteri && cariyeKaydet) cariOlarakKaydet(v.musteri);
     const t = hesaplaTeklif(v);
     const vade = new Date(v.vadeTarihi);
-    store.addExtraRow(
-      TEKLIF_LISTESI_STORE_KEY,
-      {
-        __rowId: `teklif-${Date.now()}`,
+    const alanlar = {
         Tarih: new Date(v.teklifTarihi).toLocaleDateString("tr-TR"),
         "Teklif No": v.teklifNo,
         "Cari Hesap": v.musteri.unvan,
@@ -331,9 +367,18 @@ export function TeklifOlustur() {
           : `${vade.toLocaleDateString("tr-TR")} ${vade.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}`,
         Tutar: formatTutar(t.genelToplam, v.doviz),
         Not: v.aciklama ? v.aciklama.slice(0, 80) : "—",
-        Durum: "Onay Bekliyor",
         Veri: JSON.stringify(v),
-      },
+    };
+    if (duzenlenen) {
+      store.updateExtraRow(TEKLIF_LISTESI_STORE_KEY, duzenlenen.rowId, alanlar, []);
+      store.pushToast(`${v.teklifNo} numaralı teklif güncellendi.`, "success");
+      if (pdfAc) void teklifPdfAc(v, tasarim, store);
+      router.push("/mukellef/teklif/teklif-listesi");
+      return;
+    }
+    store.addExtraRow(
+      TEKLIF_LISTESI_STORE_KEY,
+      { __rowId: `teklif-${Date.now()}`, ...alanlar, Durum: "Onay Bekliyor" },
       [],
     );
     store.pushToast(
@@ -358,6 +403,23 @@ export function TeklifOlustur() {
       }}
       className="flex flex-col gap-4 pb-4"
     >
+      {duzenleId ? (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 text-sm ${
+            duzenlenen ? "border-[#BFDBFE] bg-[#EFF6FF] text-primary" : "border-[#FECACA] bg-destructive-bg text-destructive-text"
+          }`}
+        >
+          <span className="flex items-center gap-2 font-semibold">
+            <Pencil size={14} />
+            {duzenlenen
+              ? `${duzenlenen.veri.teklifNo} numaralı teklifi düzenliyorsunuz.`
+              : "Düzenlenecek teklif bulunamadı ya da bu teklif eski sürümde oluşturulduğu için düzenlenemiyor."}
+          </span>
+          <Link href="/mukellef/teklif/teklif-listesi" className="text-xs font-semibold underline-offset-2 hover:underline">
+            Teklif listesine dön
+          </Link>
+        </div>
+      ) : null}
       <TeklifVerenKarti />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="flex flex-col gap-3">
@@ -774,7 +836,7 @@ export function TeklifOlustur() {
         </button>
         <button type="submit" className={primaryButtonClass}>
           <Plus size={13} />
-          Teklif Oluştur
+          {duzenlenen ? "Değişiklikleri Kaydet" : "Teklif Oluştur"}
         </button>
       </div>
     </form>

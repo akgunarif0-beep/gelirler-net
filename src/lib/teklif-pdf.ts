@@ -158,9 +158,10 @@ export async function teklifPdfOlustur(veri: TeklifVerisi, firma: TeklifFirma): 
     let ly = bantY + 13;
     const solEtiket = (e: string, d: string, kalinDeger = false) => {
       yazi(e, M + 2, ly, { boyut: 8.2, kalin: true });
-      const satirlar = (doc.splitTextToSize(d || "—", 74) as string[]).slice(0, 2);
       doc.setFont(FONT, kalinDeger ? "bold" : "normal");
       doc.setFontSize(8.2);
+      // Sağdaki teklif bilgileriyle çakışmasın diye sol blok ~100 mm'de biter.
+      const satirlar = (doc.splitTextToSize(d || "—", 66) as string[]).slice(0, 3);
       doc.setTextColor(0, 0, 0);
       doc.text(satirlar, M + 21, ly);
       ly += 4.2 * satirlar.length + 1.6;
@@ -173,12 +174,18 @@ export async function teklifPdfOlustur(veri: TeklifVerisi, firma: TeklifFirma): 
     if (m.telefon) solEtiket("Telefon :", m.telefon);
 
     let ry = bantY + 12;
-    const sagX = 160;
+    const sagX = 150;
+    const sagDegerGenisligi = PAGE_W - M - sagX - 1;
     const sagEtiket = (e: string, d: string) => {
       if (!d) return;
       yazi(e, sagX - 1.5, ry, { boyut: 8.2, kalin: true, hiza: "right" });
-      yazi(d, sagX, ry, { boyut: 8.2 });
-      ry += 4.3;
+      // Uzun değerler (ör. proje adı) sayfa dışına taşmasın: alt satıra kaydır.
+      doc.setFont(FONT, "normal");
+      doc.setFontSize(8.2);
+      doc.setTextColor(0, 0, 0);
+      const satirlar = (doc.splitTextToSize(d, sagDegerGenisligi) as string[]).slice(0, 4);
+      doc.text(satirlar, sagX, ry);
+      ry += 4.3 + (satirlar.length - 1) * 3.6;
     };
     sagEtiket("TEKLİF TARİHİ :", tarihSaatGoster(veri.teklifTarihi));
     sagEtiket("VADE TARİHİ :", tarihSaatGoster(veri.vadeTarihi));
@@ -306,7 +313,21 @@ export async function teklifPdfOlustur(veri: TeklifVerisi, firma: TeklifFirma): 
     { e: "GENEL TOPLAM :", d: `${formatSayi(t.genelToplam)} ${veri.doviz}`, kalin: true },
   ];
 
-  const aciklamaW = 112;
+  // Etiketler, en geniş tutarın soluna hizalanır — büyük tutarlar ":" işaretinin
+  // üzerine binmesin. Açıklama kutusu da kalan alana göre daraltılır.
+  const degerX = M + CW - 1;
+  let enGenisDeger = 0;
+  let enGenisEtiket = 0;
+  for (const r of toplamSatirlari) {
+    doc.setFont(FONT, r.kalin ? "bold" : "normal");
+    doc.setFontSize(r.kalin ? 8.8 : 8.2);
+    enGenisDeger = Math.max(enGenisDeger, doc.getTextWidth(r.d));
+    doc.setFont(FONT, "bold");
+    doc.setFontSize(8.2);
+    enGenisEtiket = Math.max(enGenisEtiket, doc.getTextWidth(r.e));
+  }
+  const etiketX = degerX - enGenisDeger - 3;
+  const aciklamaW = Math.min(112, etiketX - enGenisEtiket - 6 - M);
   doc.setFontSize(8.2);
   const aciklamaSatirlari = (doc.splitTextToSize(veri.aciklama || "", aciklamaW - 4) as string[]).slice(0, 40);
   const aciklamaH = Math.max(28, 9 + aciklamaSatirlari.length * 3.7);
@@ -335,8 +356,8 @@ export async function teklifPdfOlustur(veri: TeklifVerisi, firma: TeklifFirma): 
   doc.setDrawColor(150, 150, 150);
   doc.line(M + aciklamaW + 8, by, M + CW, by);
   for (const r of toplamSatirlari) {
-    yazi(r.e, 168, ty, { boyut: 8.2, kalin: true, hiza: "right" });
-    yazi(r.d, M + CW - 1, ty, { boyut: r.kalin ? 8.8 : 8.2, kalin: r.kalin, hiza: "right" });
+    yazi(r.e, etiketX, ty, { boyut: 8.2, kalin: true, hiza: "right" });
+    yazi(r.d, degerX, ty, { boyut: r.kalin ? 8.8 : 8.2, kalin: r.kalin, hiza: "right" });
     ty += 4.4;
   }
 

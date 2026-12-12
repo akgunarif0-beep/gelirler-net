@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { CircleCheck, CircleX, Download, Palette, FileDown, FileCheck, FileText, Mail, Plus, Search, Trash2 } from "lucide-react";
+import { CircleCheck, CircleX, Download, Palette, Pencil, FileDown, FileCheck, FileText, Mail, Plus, Search, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
@@ -220,6 +220,14 @@ export function TeklifListesi() {
                           if (!veri) return null;
                           return (
                             <>
+                              <Link
+                                href={`/mukellef/teklif/teklif-olustur?duzenle=${encodeURIComponent(r.__rowId!)}`}
+                                title="Teklifi düzenle"
+                                className="flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:border-primary hover:text-primary"
+                              >
+                                <Pencil size={12} />
+                                Düzenle
+                              </Link>
                               <button
                                 type="button"
                                 onClick={() => void teklifPdfAc(veri, tasarim, store)}
