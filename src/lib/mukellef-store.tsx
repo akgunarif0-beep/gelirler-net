@@ -1351,7 +1351,13 @@ export function MukellefStoreProvider({
           bakiye: r.Bakiye ?? "",
           yetkili: bosIse(r.Yetkili),
           adres: bosIse(r.Adres),
-          ilIlce: [bosIse(r["İlçe"]), bosIse(r["İl"])].filter(Boolean).join(" / "),
+          ilIlce: [
+            bosIse(r["İlçe"]),
+            bosIse(r["İl"]),
+            r["Ülke"] && r["Ülke"] !== "Türkiye" ? r["Ülke"] : "",
+          ]
+            .filter(Boolean)
+            .join(" / "),
           vergiDairesi: bosIse(r["Vergi Dairesi"]),
           telefon: bosIse(r.Telefon) || bosIse(r.GSM),
           eposta: bosIse(r["E-posta"]),

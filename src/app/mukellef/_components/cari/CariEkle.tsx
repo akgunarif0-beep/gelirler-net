@@ -5,7 +5,8 @@ import { Save, Search, CircleCheck, CircleAlert, Loader2, TriangleAlert } from "
 import { Card } from "@/components/ui/Card";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { mukellefler } from "@/lib/mock-data";
-import { CITY_OPTIONS, CURRENCY_OPTIONS } from "@/lib/document-modules";
+import { CURRENCY_OPTIONS } from "@/lib/document-modules";
+import { ILLER, ULKELER, ilceler } from "@/lib/il-ilce";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "../tanimlar/shared";
 import {
   gibKimlikMersisSorgula,
@@ -75,6 +76,8 @@ export function CariEkle() {
   const [sorguHata, setSorguHata] = useState("");
   const [sorguSonucu, setSorguSonucu] = useState<GibKimlikSonucu | null>(null);
 
+  const [ulke, setUlke] = useState("Türkiye");
+  const yurtDisi = ulke !== "Türkiye";
   const [il, setIl] = useState("");
   const [ilce, setIlce] = useState("");
   const [adres, setAdres] = useState("");
@@ -131,8 +134,12 @@ export function CariEkle() {
       setYetkiliSoyisim("");
     }
     setVergiDairesi(data.vergiDairesi);
-    setIl(data.il);
-    setIlce(data.ilce);
+    // GİB'den gelen il/ilçe büyük harfli olabilir — listedeki yazımla eşleştir.
+    const esit = (a: string, b: string) => a.toLocaleUpperCase("tr-TR") === b.toLocaleUpperCase("tr-TR");
+    const bulunanIl = ILLER.find((x) => esit(x.ad, data.il))?.ad ?? data.il;
+    setUlke("Türkiye");
+    setIl(bulunanIl);
+    setIlce(ilceler(bulunanIl).find((x) => esit(x, data.ilce)) ?? data.ilce);
     setAdres(data.adres);
     setMersisNo(data.mersisNo ?? "");
     setTicaretSicilNo(data.ticaretSicilNo ?? "");
@@ -162,6 +169,7 @@ export function CariEkle() {
     setSorgulaniyor(false);
     setSorguHata("");
     setSorguSonucu(null);
+    setUlke("Türkiye");
     setIl("");
     setIlce("");
     setAdres("");
@@ -209,6 +217,7 @@ export function CariEkle() {
         "E-Fatura Mükellefi": sorguSonucu ? (sorguSonucu.eFaturaMukellefi ? "Evet" : "Hayır") : "—",
         "İskonto Oranı": iskontoOrani.trim() ? `%${iskontoOrani.trim()}` : "—",
         Adres: adres.trim() || "—",
+        "Ülke": ulke,
         "İl": il.trim() || "—",
         "İlçe": ilce.trim() || "—",
         Telefon: telefon.trim() || "—",
@@ -241,20 +250,32 @@ export function CariEkle() {
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
           <label className="flex flex-col gap-1.5 text-sm sm:col-span-1">
             <span className="font-medium text-foreground">
-              {bireyselKurumsal === "Kurumsal" ? "Vergi Kimlik No (VKN)" : "T.C. Kimlik No"}
+              {yurtDisi
+                ? "Vergi / Kimlik No (yurt dışı)"
+                : bireyselKurumsal === "Kurumsal"
+                  ? "Vergi Kimlik No (VKN)"
+                  : "T.C. Kimlik No"}
             </span>
             <div className="flex gap-2">
               <input
                 value={tcKimlikNo}
                 onChange={(e) => setTcKimlikNo(e.target.value)}
-                placeholder={bireyselKurumsal === "Kurumsal" ? `Örn. ${ORNEK_VKN}` : `Örn. ${ORNEK_TCKN}`}
-                inputMode="numeric"
+                placeholder={
+                  yurtDisi
+                    ? "Ülkesindeki vergi numarası (isteğe bağlı)"
+                    : bireyselKurumsal === "Kurumsal"
+                      ? `Örn. ${ORNEK_VKN}`
+                      : `Örn. ${ORNEK_TCKN}`
+                }
+                inputMode={yurtDisi ? "text" : "numeric"}
                 className={`${inputClass} flex-1`}
               />
-              <button type="button" onClick={sorgula} disabled={sorgulaniyor} className={`${primaryButtonClass} disabled:opacity-60`}>
-                {sorgulaniyor ? <Loader2 size={13} className="animate-spin" /> : <Search size={13} />}
-                {sorgulaniyor ? "Sorgulanıyor..." : "GİB'den Sorgula"}
-              </button>
+              {yurtDisi ? null : (
+                <button type="button" onClick={sorgula} disabled={sorgulaniyor} className={`${primaryButtonClass} disabled:opacity-60`}>
+                  {sorgulaniyor ? <Loader2 size={13} className="animate-spin" /> : <Search size={13} />}
+                  {sorgulaniyor ? "Sorgulanıyor..." : "GİB'den Sorgula"}
+                </button>
+              )}
             </div>
             {sorguHata ? (
               <span className="flex items-center gap-1.5 text-xs font-medium text-destructive-text">
@@ -344,30 +365,76 @@ export function CariEkle() {
         </div>
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
           <label className="flex flex-col gap-1.5 text-sm">
-            <span className="font-medium text-foreground">Ülke Seçin</span>
-            <select value="TÜRKİYE" disabled className={`${inputClass} disabled:bg-muted-bg disabled:text-muted-text`}>
-              <option>TÜRKİYE</option>
+            <span className="font-medium text-foreground">Ülke</span>
+            <select
+              value={ulke}
+              onChange={(e) => {
+                setUlke(e.target.value);
+                setIl("");
+                setIlce("");
+              }}
+              className={inputClass}
+            >
+              <option value="Türkiye">Türkiye</option>
+              <optgroup label="Yurt Dışı">
+                {ULKELER.map((u) => (
+                  <option key={u.kod} value={u.ad}>
+                    {u.ad}
+                  </option>
+                ))}
+              </optgroup>
             </select>
           </label>
-          <label className="flex flex-col gap-1.5 text-sm">
-            <span className="font-medium text-foreground">İl Seçin</span>
-            <select value={il} onChange={(e) => setIl(e.target.value)} className={inputClass}>
-              <option value="">İl Seçin</option>
-              {CITY_OPTIONS.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm">
-            <span className="font-medium text-foreground">İlçe Seçin</span>
-            <input
-              value={ilce}
-              onChange={(e) => setIlce(e.target.value)}
-              disabled={!il}
-              placeholder={il ? "İlçe" : "Önce İl Seçiniz"}
-              className={`${inputClass} disabled:bg-muted-bg disabled:text-muted-text`}
-            />
-          </label>
+          {yurtDisi ? (
+            <>
+              <label className="flex flex-col gap-1.5 text-sm">
+                <span className="font-medium text-foreground">Şehir / Eyalet</span>
+                <input value={il} onChange={(e) => setIl(e.target.value)} placeholder="Örn. Berlin" className={inputClass} />
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm">
+                <span className="font-medium text-foreground">Bölge / İlçe</span>
+                <input value={ilce} onChange={(e) => setIlce(e.target.value)} placeholder="İsteğe bağlı" className={inputClass} />
+              </label>
+            </>
+          ) : (
+            <>
+              <label className="flex flex-col gap-1.5 text-sm">
+                <span className="font-medium text-foreground">İl</span>
+                <select
+                  value={il}
+                  onChange={(e) => {
+                    setIl(e.target.value);
+                    setIlce("");
+                  }}
+                  className={inputClass}
+                >
+                  <option value="">İl Seçin</option>
+                  {ILLER.map((c) => (
+                    <option key={c.kod} value={c.ad}>
+                      {c.ad}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm">
+                <span className="font-medium text-foreground">İlçe</span>
+                <select
+                  value={ilce}
+                  onChange={(e) => setIlce(e.target.value)}
+                  disabled={!il}
+                  className={`${inputClass} disabled:bg-muted-bg disabled:text-muted-text`}
+                >
+                  <option value="">{il ? "İlçe Seçin" : "Önce İl Seçiniz"}</option>
+                  {il && ilce && !ilceler(il).includes(ilce) ? <option value={ilce}>{ilce}</option> : null}
+                  {ilceler(il).map((x) => (
+                    <option key={x} value={x}>
+                      {x}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
         </div>
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           <label className="flex flex-col gap-1.5 text-sm">

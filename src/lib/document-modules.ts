@@ -7,6 +7,7 @@
 // Both are wired into the /mukellef/[[...slug]] router in page.tsx.
 
 import { mukellefler } from "@/lib/mock-data";
+import { ILLER } from "@/lib/il-ilce";
 
 export type FieldType = "text" | "number" | "date" | "datetime" | "select" | "textarea";
 
@@ -104,7 +105,8 @@ export const BAYI_OPTIONS = ["Merkez Bayi", "İstanbul Bayi", "Ankara Bayi", "İ
 export const ODEME_SEKLI_OPTIONS = ["Nakit", "Kredi Kartı", "Havale/EFT", "Çek", "Senet"];
 export const IADE_NEDENI_OPTIONS = ["Hatalı Ürün", "Fazla Teslimat", "Sözleşme İptali", "Diğer"];
 export const IRSALIYE_SENARYO_OPTIONS = ["Temel", "Ticari", "Yolcu Beraberi Eşya"];
-export const CITY_OPTIONS = ["İstanbul", "Ankara", "İzmir", "Bursa", "Antalya", "Kocaeli", "Konya"];
+/** Türkiye'nin 81 ili (alfabetik) — bkz. src/lib/il-ilce.ts */
+export const CITY_OPTIONS = ILLER.map((i) => i.ad);
 
 export const KDV_OPTIONS: { label: string; rate: number }[] = [
   { label: "KDV'siz (%0)", rate: 0 },
