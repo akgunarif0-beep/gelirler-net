@@ -2,13 +2,24 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { CircleCheck, CircleX, FileDown, FileCheck, Mail, Plus, Search, Trash2 } from "lucide-react";
+import { CircleCheck, CircleX, Download, FileDown, FileCheck, FileText, Mail, Plus, Search, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { downloadCsv } from "@/lib/utils";
 import { TEKLIF_LISTESI_STORE_KEY } from "./TeklifOlustur";
+import { teklifPdfAc } from "./teklif-ortak";
+import type { TeklifVerisi } from "@/lib/teklif";
+
+function teklifVerisi(row: Record<string, string>): TeklifVerisi | null {
+  if (!row.Veri) return null;
+  try {
+    return JSON.parse(row.Veri) as TeklifVerisi;
+  } catch {
+    return null;
+  }
+}
 
 /** Robom.com incelemesinde görülen "Teklif ve Proforma" e-posta onay akışının
  * gerçekçi simülasyonu: bu demo ortamında gerçek bir e-posta gönderilmez /
@@ -193,6 +204,32 @@ export function TeklifListesi() {
                             Faturaya Dönüştür
                           </button>
                         ) : null}
+                        {(() => {
+                          const veri = teklifVerisi(r);
+                          if (!veri) return null;
+                          return (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => void teklifPdfAc(veri, store)}
+                                title="Teklifi PDF olarak görüntüle / yazdır"
+                                className="flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:border-primary hover:text-primary"
+                              >
+                                <FileText size={12} />
+                                PDF
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void teklifPdfAc(veri, store, true)}
+                                aria-label="PDF indir"
+                                title="PDF indir"
+                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-text hover:bg-muted-bg hover:text-foreground"
+                              >
+                                <Download size={14} />
+                              </button>
+                            </>
+                          );
+                        })()}
                         <button
                           type="button"
                           onClick={() => sil(r.__rowId)}

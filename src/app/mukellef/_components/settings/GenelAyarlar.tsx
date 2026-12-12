@@ -8,6 +8,33 @@ import { useMukellefStore, type DovizKuru } from "@/lib/mukellef-store";
 import { KDV_OPTIONS } from "@/lib/document-modules";
 import { IcerikSifirlaBolumu } from "./IcerikSifirla";
 
+/** Logoyu en fazla 800x320 piksele küçültüp PNG data URL'ine çevirir (kayıt
+ * boyutunu küçük tutmak ve PDF'te net görünmesi için). */
+function logoKucult(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const okuyucu = new FileReader();
+    okuyucu.onerror = () => reject(new Error("okunamadı"));
+    okuyucu.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("resim değil"));
+      img.onload = () => {
+        const oran = Math.min(1, 800 / (img.naturalWidth || 800), 320 / (img.naturalHeight || 320));
+        const w = Math.max(1, Math.round((img.naturalWidth || 800) * oran));
+        const h = Math.max(1, Math.round((img.naturalHeight || 320) * oran));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return reject(new Error("canvas"));
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/png"));
+      };
+      img.src = String(okuyucu.result);
+    };
+    okuyucu.readAsDataURL(file);
+  });
+}
+
 function Section({
   title,
   description,
@@ -173,6 +200,23 @@ export function GenelAyarlar() {
   const [otoMuhasebeFisi, setOtoMuhasebeFisi] = useState(kayitli?.otoMuhasebeFisi ?? true);
 
   const [logoName, setLogoName] = useState<string | null>(kayitli?.logoName ?? null);
+  const [logoDataUrl, setLogoDataUrl] = useState<string | null>(kayitli?.logoDataUrl ?? null);
+
+  const logoYukle = async (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      store?.pushToast("Lütfen bir resim dosyası seçin (PNG, JPG, SVG).", "destructive");
+      return;
+    }
+    try {
+      const url = await logoKucult(file);
+      setLogoDataUrl(url);
+      setLogoName(file.name);
+      setDirty(true);
+    } catch {
+      store?.pushToast("Logo okunamadı. Lütfen başka bir dosya deneyin.", "destructive");
+    }
+  };
   const [bakimModu, setBakimModu] = useState(kayitli?.bakimModu ?? false);
   const [tarihFormati, setTarihFormati] = useState(kayitli?.tarihFormati ?? "gg.aa.yyyy");
 
@@ -242,6 +286,7 @@ export function GenelAyarlar() {
         giderKategoriZorunlu,
         otoMuhasebeFisi,
         logoName,
+        logoDataUrl,
         bakimModu,
         tarihFormati,
         maliMusavirGonderim,
@@ -480,14 +525,35 @@ export function GenelAyarlar() {
           <span className="text-sm font-medium text-foreground">Firma Logosu</span>
           <label className="flex w-fit cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border bg-background px-3.5 py-2.5 text-xs font-semibold text-muted-text hover:border-primary hover:text-primary">
             <UploadCloud size={14} />
-            {logoName ?? "Logo yükle (.png, .svg)"}
+            {logoName ?? "Logo yükle (.png, .jpg, .svg)"}
             <input
               type="file"
-              accept="image/*"
+              accept="image/png,image/jpeg,image/webp,image/svg+xml"
               className="hidden"
-              onChange={(e) => touch(setLogoName)(e.target.files?.[0]?.name ?? null)}
+              onChange={(e) => {
+                void logoYukle(e.target.files?.[0]);
+                e.target.value = "";
+              }}
             />
           </label>
+          {logoDataUrl ? (
+            <div className="flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={logoDataUrl} alt="Firma logosu" className="h-12 max-w-[180px] rounded border border-border bg-white object-contain p-1" />
+              <button
+                type="button"
+                onClick={() => {
+                  setLogoDataUrl(null);
+                  setLogoName(null);
+                  setDirty(true);
+                }}
+                className="text-xs font-semibold text-destructive-text hover:underline"
+              >
+                Logoyu kaldır
+              </button>
+            </div>
+          ) : null}
+          <span className="text-[11px] text-muted-text">Logo, teklif ve belge çıktılarının sol üst köşesinde kullanılır.</span>
         </div>
         <ToggleRow
           label="Bakım Modunu Aktif Et"

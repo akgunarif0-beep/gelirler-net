@@ -208,6 +208,12 @@ export function CariEkle() {
         "Vergi Dairesi": vergiDairesi.trim() || "—",
         "E-Fatura Mükellefi": sorguSonucu ? (sorguSonucu.eFaturaMukellefi ? "Evet" : "Hayır") : "—",
         "İskonto Oranı": iskontoOrani.trim() ? `%${iskontoOrani.trim()}` : "—",
+        Adres: adres.trim() || "—",
+        "İl": il.trim() || "—",
+        "İlçe": ilce.trim() || "—",
+        Telefon: telefon.trim() || "—",
+        GSM: gsm.trim() || "—",
+        "E-posta": ePosta.trim() || "—",
       },
       seed,
     );

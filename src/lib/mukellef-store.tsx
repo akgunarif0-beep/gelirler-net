@@ -18,6 +18,8 @@ import { KARGO_FIRMALARI } from "@/lib/kargo-entegrasyonlari";
 import { SMS_SAGLAYICILARI } from "@/lib/sms-entegrasyonlari";
 import { cn } from "@/lib/utils";
 
+const bosIse = (v: string | undefined) => (v && v !== "—" ? v : "");
+
 /** Cari Listesi'nin tutulduğu extraRows anahtarı (bkz. cari/CariEkle.tsx). */
 export const CARI_STORE_KEY = "musteri-tedarikci/cari-listesi";
 
@@ -30,6 +32,13 @@ export interface CariSecenek {
   nextDue: string;
   kartTipi: string;
   bakiye: string;
+  yetkili?: string;
+  adres?: string;
+  ilIlce?: string;
+  vergiDairesi?: string;
+  telefon?: string;
+  eposta?: string;
+  iskonto?: string;
 }
 
 export interface DestekTicket {
@@ -517,6 +526,8 @@ export interface GenelAyarlarData {
   giderKategoriZorunlu: boolean;
   otoMuhasebeFisi: boolean;
   logoName: string | null;
+  /** Küçültülmüş logo (data URL) — teklif/fatura çıktılarında kullanılır. */
+  logoDataUrl?: string | null;
   bakimModu: boolean;
   tarihFormati: string;
   maliMusavirGonderim: boolean;
@@ -582,7 +593,7 @@ const DEFAULT_GENEL_AYARLAR: GenelAyarlarData = {
   maliMusavirEposta: "",
 };
 
-interface MukellefStoreValue {
+export interface MukellefStoreValue {
   destekTicketleri: DestekTicket[];
   updateTicketStatus: (id: string, status: string) => void;
   /** Yeni destek talebi oluşturur ve oluşturulan talebin numarasını döner —
@@ -1338,6 +1349,13 @@ export function MukellefStoreProvider({
           nextDue: "—",
           kartTipi: r["Kart Tipi"] ?? "",
           bakiye: r.Bakiye ?? "",
+          yetkili: bosIse(r.Yetkili),
+          adres: bosIse(r.Adres),
+          ilIlce: [bosIse(r["İlçe"]), bosIse(r["İl"])].filter(Boolean).join(" / "),
+          vergiDairesi: bosIse(r["Vergi Dairesi"]),
+          telefon: bosIse(r.Telefon) || bosIse(r.GSM),
+          eposta: bosIse(r["E-posta"]),
+          iskonto: bosIse(r["İskonto Oranı"]),
         }));
     }
     return demo
