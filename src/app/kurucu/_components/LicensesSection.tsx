@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarClock, RefreshCw } from "lucide-react";
+import { CalendarClock, Loader2, RefreshCw } from "lucide-react";
 import { TabbedTablePage } from "@/components/panel/TabbedTablePage";
 import { Card, SectionLabel } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
 import { buildLicenseDefinitions } from "@/lib/mock-data";
-import { useKurucuStore } from "@/lib/kurucu-store";
+import { useKurucuStore, type ActiveLicenseRecord } from "@/lib/kurucu-store";
 import { formatDate } from "@/lib/utils";
 
 /** Lisans 365 gün üzerinden hesaplandığı için kalan gün, yenileme (bitiş)
@@ -25,6 +25,16 @@ function kalanGunEtiketi(gun: number): string {
   return `${Math.abs(gun)} gün önce doldu`;
 }
 
+const PLANLAR = ["Başlangıç", "Profesyonel", "Kurumsal"];
+
+/** "YYYY-MM-DD" — bugünden ya da mevcut bitişten (hangisi ileriyse) itibaren */
+function tarihEkle(baslangicIso: string, ay: number): string {
+  const taban = Math.max(Date.now(), new Date(baslangicIso).getTime() || 0);
+  const d = new Date(taban);
+  d.setMonth(d.getMonth() + ay);
+  return d.toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
+}
+
 function SummaryStat({
   label,
   value,
@@ -32,9 +42,10 @@ function SummaryStat({
 }: {
   label: string;
   value: string;
-  tone: "success" | "warning" | "destructive";
+  tone: "success" | "warning" | "destructive" | "info";
 }) {
   const toneClasses = {
+    info: "border-[#BFDBFE] bg-[#EFF6FF] text-primary",
     success: "border-[#A7F3D0] bg-success-bg text-success-text",
     warning: "border-amber-300 bg-warning-bg-strong text-warning-text",
     destructive: "border-[#FECACA] bg-destructive-bg text-destructive-text",
@@ -133,31 +144,45 @@ function LisansUzatPaneli({
 
 export function LicensesSection({ activeSlug }: { activeSlug?: string }) {
   const store = useKurucuStore();
-  const [uzatHedefi, setUzatHedefi] = useState<string | null>(null);
+  const [uzatHedefi, setUzatHedefi] = useState<ActiveLicenseRecord | null>(null);
   const [modalDate, setModalDate] = useState("");
+  const [modalPlan, setModalPlan] = useState("");
+  const [kaydediliyor, setKaydediliyor] = useState(false);
 
   const activeLicenses = store?.activeLicenses ?? [];
   const offices = activeLicenses.map((l) => l.office);
   const licenseDefinitions = buildLicenseDefinitions(store?.planPricing ?? []);
 
-  const aktifSayi = activeLicenses.filter((l) => kalanGunHesapla(l.renewal) > 30).length;
-  const yakindaSayi = activeLicenses.filter((l) => {
+  const lisanslar = activeLicenses.filter((l) => l.tur !== "deneme");
+  const aktifSayi = lisanslar.filter((l) => kalanGunHesapla(l.renewal) > 30).length;
+  const yakindaSayi = lisanslar.filter((l) => {
     const gun = kalanGunHesapla(l.renewal);
     return gun > 0 && gun <= 30;
   }).length;
-  const suresiDolmusSayi = activeLicenses.filter((l) => kalanGunHesapla(l.renewal) <= 0).length;
+  const suresiDolmusSayi = lisanslar.filter((l) => kalanGunHesapla(l.renewal) <= 0).length;
+  const denemeSayi = activeLicenses.length - lisanslar.length;
 
   const aktifRows = activeLicenses.map((l) => {
     const gun = kalanGunHesapla(l.renewal);
     return {
+      key: l.email ?? l.office,
       office: l.office,
+      email: l.email ?? "—",
       plan: l.plan,
       seats: String(l.seats),
       renewal: formatDate(l.renewal),
-      kalanGun: kalanGunEtiketi(gun),
+      kalanGun: l.tur === "deneme" && gun > 0 ? `Denemede ${gun} gün` : kalanGunEtiketi(gun),
       Durum: l.status,
     };
   });
+
+  const uzatAc = (key: string) => {
+    const kayit = activeLicenses.find((l) => (l.email ?? l.office) === key);
+    if (!kayit) return;
+    setUzatHedefi(kayit);
+    setModalPlan(kayit.tur === "deneme" ? "Başlangıç" : kayit.plan);
+    setModalDate(tarihEkle(kayit.tur === "deneme" ? new Date().toISOString() : kayit.renewal, 12));
+  };
 
   return (
     <>
@@ -171,16 +196,18 @@ export function LicensesSection({ activeSlug }: { activeSlug?: string }) {
             slug: "aktif-lisanslar",
             label: "Aktif Lisanslar",
             extra: (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <SummaryStat label="Aktif (30+ gün kaldı)" value={String(aktifSayi)} tone="success" />
                 <SummaryStat label="Yakında Yenilenecek (≤30 gün)" value={String(yakindaSayi)} tone="warning" />
                 <SummaryStat label="Süresi Dolmuş" value={String(suresiDolmusSayi)} tone="destructive" />
+                <SummaryStat label="Deneme Sürümünde" value={String(denemeSayi)} tone="info" />
               </div>
             ),
             searchable: true,
-            searchPlaceholder: "Ofis veya plan ara...",
+            searchPlaceholder: "Ofis, e-posta veya plan ara...",
             columns: [
               { key: "office", label: "Ofis / Firma" },
+              { key: "email", label: "E-posta" },
               { key: "plan", label: "Plan" },
               { key: "seats", label: "Kullanıcı" },
               { key: "renewal", label: "Yenileme Tarihi" },
@@ -188,18 +215,15 @@ export function LicensesSection({ activeSlug }: { activeSlug?: string }) {
               { key: "Durum", label: "Durum" },
             ],
             rows: aktifRows,
-            rowKey: (row) => row.office,
+            rowKey: (row) => row.key,
             renderRowActions: (row) => (
               <button
                 type="button"
-                onClick={() => {
-                  setUzatHedefi(row.office);
-                  setModalDate("");
-                }}
+                onClick={() => uzatAc(row.key)}
                 className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-foreground/80 transition-colors hover:border-primary hover:text-primary"
               >
                 <RefreshCw size={12} />
-                Uzat
+                {row.Durum === "Deneme" || row.Durum === "Deneme Bitti" ? "Lisans Tanımla" : "Uzat"}
               </button>
             ),
           },
@@ -211,7 +235,8 @@ export function LicensesSection({ activeSlug }: { activeSlug?: string }) {
                 offices={offices}
                 onSubmit={(office, date) => {
                   if (!office || !date) return;
-                  store?.extendLicense({ office, renewal: date });
+                  const kayit = activeLicenses.find((l) => l.office === office);
+                  void store?.extendLicense({ office, renewal: date, email: kayit?.email });
                 }}
               />
             ),
@@ -232,12 +257,37 @@ export function LicensesSection({ activeSlug }: { activeSlug?: string }) {
       />
 
       {uzatHedefi ? (
-        <Modal title={`${uzatHedefi} — Lisansı Uzat`} onClose={() => setUzatHedefi(null)}>
+        <Modal
+          title={`${uzatHedefi.office} — ${uzatHedefi.tur === "deneme" ? "Lisans Tanımla" : "Lisansı Uzat"}`}
+          onClose={() => (kaydediliyor ? undefined : setUzatHedefi(null))}
+        >
           <div className="flex flex-col gap-3">
             <p className="text-sm text-muted-text">
-              Müşteri sizinle belirli bir tarihte ödeme yapacağını paylaştıysa, yeni bitiş tarihini seçerek
-              lisansı hemen uzatabilirsiniz.
+              {uzatHedefi.tur === "deneme"
+                ? "Bu hesap deneme sürümünde. Plan ve bitiş tarihi seçerek hesabı lisanslı hale getirebilirsiniz."
+                : "Yeni bitiş tarihini seçerek lisansı uzatabilirsiniz."}
+              {uzatHedefi.email ? (
+                <span className="mt-1 block text-xs">
+                  {uzatHedefi.email} · Müşterinin panelinde en geç 5 dakika içinde güncellenir.
+                </span>
+              ) : (
+                <span className="mt-1 block text-xs">Bu satır demo verisidir; değişiklik kaydedilmez.</span>
+              )}
             </p>
+            <label className="flex flex-col gap-1.5 text-sm">
+              <span className="font-medium text-foreground">Plan</span>
+              <select
+                value={modalPlan}
+                onChange={(e) => setModalPlan(e.target.value)}
+                className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+              >
+                {PLANLAR.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </label>
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="font-medium text-foreground">Yeni Bitiş Tarihi</span>
               <input
@@ -247,9 +297,31 @@ export function LicensesSection({ activeSlug }: { activeSlug?: string }) {
                 className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
               />
             </label>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { etiket: "+1 ay", ay: 1 },
+                { etiket: "+3 ay", ay: 3 },
+                { etiket: "+6 ay", ay: 6 },
+                { etiket: "+1 yıl", ay: 12 },
+              ].map((s) => (
+                <button
+                  key={s.ay}
+                  type="button"
+                  onClick={() =>
+                    setModalDate(
+                      tarihEkle(uzatHedefi.tur === "deneme" ? new Date().toISOString() : uzatHedefi.renewal, s.ay),
+                    )
+                  }
+                  className="rounded-full border border-border px-2.5 py-1 text-xs font-semibold text-muted-text hover:border-primary hover:text-primary"
+                >
+                  {s.etiket}
+                </button>
+              ))}
+            </div>
             <div className="flex items-center justify-end gap-2">
               <button
                 type="button"
+                disabled={kaydediliyor}
                 onClick={() => setUzatHedefi(null)}
                 className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-muted-text hover:bg-muted-bg"
               >
@@ -257,14 +329,23 @@ export function LicensesSection({ activeSlug }: { activeSlug?: string }) {
               </button>
               <button
                 type="button"
-                disabled={!modalDate}
-                onClick={() => {
-                  store?.extendLicense({ office: uzatHedefi!, renewal: modalDate });
-                  setUzatHedefi(null);
+                disabled={!modalDate || kaydediliyor}
+                onClick={async () => {
+                  if (!store) return;
+                  setKaydediliyor(true);
+                  const ok = await store.extendLicense({
+                    office: uzatHedefi.office,
+                    renewal: modalDate,
+                    plan: modalPlan || undefined,
+                    email: uzatHedefi.email,
+                  });
+                  setKaydediliyor(false);
+                  if (ok) setUzatHedefi(null);
                 }}
-                className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#1B3696] disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#1B3696] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Lisansı Uzat
+                {kaydediliyor ? <Loader2 size={14} className="animate-spin" /> : null}
+                Kaydet
               </button>
             </div>
           </div>

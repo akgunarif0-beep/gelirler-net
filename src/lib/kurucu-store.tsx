@@ -35,6 +35,8 @@ import {
 } from "@/lib/mock-data";
 import { cn, formatDate, formatCurrency } from "@/lib/utils";
 import type { KullaniciKaydi, OdemeKaydi } from "@/lib/kullanicilar-store";
+import { lisansSuresiBelirle } from "@/app/actions/lisans";
+import { TRIAL_DAYS } from "@/lib/lisans";
 import { SMS_SAGLAYICILARI } from "@/lib/sms-entegrasyonlari";
 
 export interface PendingApproval {
@@ -231,9 +233,46 @@ export interface ActiveLicenseRecord {
   seats: number;
   renewal: string;
   status: string;
+  /** Gerçek (veritabanındaki) hesaplarda dolu — "Uzat" işlemi bu hesapta
+   * veritabanına yazılır. Boşsa satır demo verisidir. */
+  email?: string;
+  /** "deneme": lisans almamış, 7 günlük deneme sürümündeki hesap (renewal =
+   * deneme bitişi). */
+  tur?: "lisans" | "deneme";
 }
 
 const initialActiveLicenses: ActiveLicenseRecord[] = initialActiveLicensesRaw;
+
+/** Gerçek bir kullanıcı kaydından Lisanslar tablosu satırı üretir. Lisansı
+ * olmayan hesaplar "Deneme" olarak, deneme bitiş tarihiyle listelenir. */
+function lisansKaydiOlustur(
+  kayit: Pick<KullaniciKaydi, "email" | "adSoyadUnvan" | "plan" | "licenseUntil" | "trialStartedAt">,
+  now: number,
+): ActiveLicenseRecord {
+  if (kayit.licenseUntil) {
+    const kalanGun = Math.ceil((new Date(kayit.licenseUntil).getTime() - now) / 86_400_000);
+    return {
+      office: kayit.adSoyadUnvan,
+      plan: kayit.plan && kayit.plan !== "Deneme" ? kayit.plan : "Başlangıç",
+      seats: 1,
+      renewal: kayit.licenseUntil,
+      status: kalanGun <= 0 ? "Süresi Doldu" : kalanGun <= 30 ? "Yenileme Yaklaşıyor" : "Aktif",
+      email: kayit.email,
+      tur: "lisans",
+    };
+  }
+  const denemeBitis = new Date(new Date(kayit.trialStartedAt).getTime() + TRIAL_DAYS * 86_400_000);
+  const gecerli = !Number.isNaN(denemeBitis.getTime());
+  return {
+    office: kayit.adSoyadUnvan,
+    plan: "Deneme",
+    seats: 1,
+    renewal: gecerli ? denemeBitis.toISOString() : new Date(now).toISOString(),
+    status: gecerli && denemeBitis.getTime() > now ? "Deneme" : "Deneme Bitti",
+    email: kayit.email,
+    tur: "deneme",
+  };
+}
 
 export type TwoFactorMethod = "authenticator" | "sms" | "email";
 
@@ -348,7 +387,9 @@ interface KurucuStoreValue {
     renewal: string;
     plan?: string;
     seats?: number;
-  }) => void;
+    /** Gerçek hesapsa dolu — değişiklik veritabanına yazılır. */
+    email?: string;
+  }) => Promise<boolean>;
 
   /** Kurucu > Abonelik & Faturalama > Planlar — aylık/yıllık fiyat girişi. */
   planPricing: PlanPricing[];
@@ -500,25 +541,14 @@ export function KurucuStoreProvider({
           return [...yeniRows, ...prev.filter((s) => !yeniEmailler.has(s.email))];
         });
 
+        // Tüm gerçek hesaplar (deneme sürümündekiler dahil) lisans listesinde
+        // görünür ki yönetici "Uzat" ile lisans tanımlayabilsin.
         setActiveLicenses((prev) => {
-          const lisansliKayitlar = data.kayitlar!.filter((k) => k.licenseUntil);
-          if (lisansliKayitlar.length === 0) return prev;
-          const yeniOfisler = new Set(lisansliKayitlar.map((k) => k.adSoyadUnvan));
-          const yeniRows: ActiveLicenseRecord[] = lisansliKayitlar.map((kayit) => {
-            const kalanGun = Math.ceil(
-              (new Date(kayit.licenseUntil!).getTime() - now) / 86_400_000,
-            );
-            const status =
-              kalanGun <= 0 ? "Süresi Doldu" : kalanGun <= 30 ? "Yenileme Yaklaşıyor" : "Aktif";
-            return {
-              office: kayit.adSoyadUnvan,
-              plan: kayit.plan ?? "Başlangıç",
-              seats: 1,
-              renewal: kayit.licenseUntil!,
-              status,
-            };
-          });
-          return [...yeniRows, ...prev.filter((l) => !yeniOfisler.has(l.office))];
+          const yeniRows: ActiveLicenseRecord[] = data.kayitlar!.map((kayit) =>
+            lisansKaydiOlustur(kayit, now),
+          );
+          const yeniOfisler = new Set(yeniRows.map((r) => r.office));
+          return [...yeniRows, ...prev.filter((l) => !l.email && !yeniOfisler.has(l.office))];
         });
       })
       .catch(() => {
@@ -904,7 +934,53 @@ export function KurucuStoreProvider({
   );
 
   const extendLicense = useCallback<KurucuStoreValue["extendLicense"]>(
-    ({ office, renewal, plan, seats }) => {
+    async ({ office, renewal, plan, seats, email }) => {
+      if (email) {
+        const sonuc = await lisansSuresiBelirle({ email, bitis: renewal, plan });
+        if (!sonuc.ok || !sonuc.licenseUntil) {
+          pushToast(sonuc.hata ?? "Lisans kaydedilemedi.", "destructive");
+          return false;
+        }
+        const yeniRenewal = sonuc.licenseUntil;
+        setActiveLicenses((prev) =>
+          prev.map((l) =>
+            l.email === email
+              ? lisansKaydiOlustur(
+                  {
+                    email,
+                    adSoyadUnvan: l.office,
+                    plan: plan ?? (l.tur === "deneme" ? "Başlangıç" : l.plan),
+                    licenseUntil: yeniRenewal,
+                    trialStartedAt: "",
+                  },
+                  Date.now(),
+                )
+              : l,
+          ),
+        );
+        setKurucuUsers((prev) => {
+          const next = { ...prev };
+          for (const bucket of Object.keys(next) as KurucuUserBucket[]) {
+            next[bucket] = next[bucket].map((u) =>
+              u.email === email
+                ? {
+                    ...u,
+                    status: new Date(yeniRenewal).getTime() > Date.now() ? "Aktif" : "Pasif",
+                    ...(plan ? { plan } : u.plan === "Deneme" ? { plan: "Başlangıç" } : {}),
+                  }
+                : u,
+            );
+          }
+          return next;
+        });
+        pushToast(`${office} için lisans ${formatDate(renewal)} tarihine kadar tanımlandı.`, "success");
+        addSystemLog({
+          severity: "info",
+          category: "Lisans",
+          message: `${office} (${email}) lisansı ${formatDate(renewal)} tarihine kadar uzatıldı/tanımlandı${plan ? ` — plan: ${plan}` : ""}.`,
+        });
+        return true;
+      }
       const renewalTime = new Date(renewal).getTime();
       const kalanGun = Number.isNaN(renewalTime) ? 0 : Math.ceil((renewalTime - Date.now()) / 86_400_000);
       const status = kalanGun <= 0 ? "Süresi Doldu" : kalanGun <= 30 ? "Yenileme Yaklaşıyor" : "Aktif";
@@ -931,6 +1007,7 @@ export function KurucuStoreProvider({
         category: "Lisans",
         message: `${office} ofisinin lisansı ${formatDate(renewal)} tarihine kadar uzatıldı/tanımlandı.`,
       });
+      return true;
     },
     [pushToast, addSystemLog],
   );

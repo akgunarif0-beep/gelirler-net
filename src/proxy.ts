@@ -1,6 +1,20 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { USER_COOKIE, ROLE_COOKIE, KURUCU_IDENTITY_COOKIE } from "@/lib/auth";
+import {
+  USER_COOKIE,
+  ROLE_COOKIE,
+  KURUCU_IDENTITY_COOKIE,
+  TRIAL_COOKIE,
+  LICENSE_COOKIE,
+} from "@/lib/auth";
+import { getKayitByEmail } from "@/lib/kullanicilar-store";
+
+/** Lisans/deneme bilgisi çerezlerde tutulur (bkz. login()). Yönetici bir
+ * lisansı uzattığında müşterinin tekrar giriş yapmasına gerek kalmasın diye,
+ * bu bilgiler en fazla 5 dakikada bir veritabanından tazelenir. */
+const LISANS_SYNC_COOKIE = "gn_lisans_sync";
+const LISANS_SYNC_SN = 5 * 60;
+const BIR_YIL_SN = 60 * 60 * 24 * 365;
 
 const PROTECTED_PREFIXES = [
   "/kurucu",
@@ -93,7 +107,37 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  if (!isKurucuIdentity && user?.email && !request.cookies.has(LISANS_SYNC_COOKIE)) {
+    response = await lisansCerezleriniTazele(request, response, user.email);
+  }
+
   return response;
+}
+
+async function lisansCerezleriniTazele(request: NextRequest, response: NextResponse, email: string) {
+  const kayit = await getKayitByEmail(email).catch(() => null);
+  const secure = process.env.NODE_ENV === "production";
+  const ayarlar = { httpOnly: true, sameSite: "lax" as const, secure, path: "/" };
+
+  if (kayit) {
+    // Bu isteği işleyecek sayfa da güncel değeri görsün diye önce isteğe yaz.
+    request.cookies.set(TRIAL_COOKIE, kayit.trialStartedAt);
+    if (kayit.licenseUntil) request.cookies.set(LICENSE_COOKIE, kayit.licenseUntil);
+    else request.cookies.delete(LICENSE_COOKIE);
+  }
+
+  const yeni = NextResponse.next({ request });
+  for (const c of response.cookies.getAll()) yeni.cookies.set(c);
+  if (kayit) {
+    yeni.cookies.set(TRIAL_COOKIE, kayit.trialStartedAt, { ...ayarlar, maxAge: BIR_YIL_SN });
+    if (kayit.licenseUntil) {
+      yeni.cookies.set(LICENSE_COOKIE, kayit.licenseUntil, { ...ayarlar, maxAge: BIR_YIL_SN });
+    } else {
+      yeni.cookies.delete(LICENSE_COOKIE);
+    }
+  }
+  yeni.cookies.set(LISANS_SYNC_COOKIE, "1", { ...ayarlar, maxAge: LISANS_SYNC_SN });
+  return yeni;
 }
 
 export const config = {

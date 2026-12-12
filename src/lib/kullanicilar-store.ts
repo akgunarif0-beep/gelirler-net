@@ -178,6 +178,30 @@ export async function listKayitlar(): Promise<KullaniciKaydi[]> {
   }
 }
 
+/** Kurucu Paneli > Lisanslar > "Uzat": lisans bitiş tarihini (ve istenirse
+ * planı) yönetici elle belirler. Deneme sürümündeki bir hesap bu şekilde
+ * lisanslı hale gelir. */
+export async function setKayitLisans(
+  email: string,
+  input: { licenseUntil: string; plan?: string },
+): Promise<boolean> {
+  if (!isSupabaseAdminConfigured) return false;
+  try {
+    const { data, error } = await createAdminClient()
+      .from("kullanicilar")
+      .update({ license_until: input.licenseUntil, ...(input.plan ? { plan: input.plan } : {}) })
+      .eq("email", email.toLowerCase())
+      .select("email");
+    if (error) {
+      console.error("[kullanicilar] lisans güncellenemedi", error.message);
+      return false;
+    }
+    return (data ?? []).length === 1;
+  } catch {
+    return false;
+  }
+}
+
 /** /lisans-satin-al'daki ödeme (mock) onaylandığında activateLicense()
  * tarafından çağrılır: kullanıcının planını ve 365 günlük lisans bitiş
  * tarihini kalıcı olarak günceller (rol de değiştirilmiş olabilir). */
