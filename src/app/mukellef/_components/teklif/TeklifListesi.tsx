@@ -2,14 +2,15 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { CircleCheck, CircleX, Download, FileDown, FileCheck, FileText, Mail, Plus, Search, Trash2 } from "lucide-react";
+import { CircleCheck, CircleX, Download, Palette, FileDown, FileCheck, FileText, Mail, Plus, Search, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { downloadCsv } from "@/lib/utils";
 import { TEKLIF_LISTESI_STORE_KEY } from "./TeklifOlustur";
-import { teklifPdfAc } from "./teklif-ortak";
+import { teklifPdfAc, useTeklifTasarim } from "./teklif-ortak";
+import { TeklifTasarimModal } from "./TeklifTasarimi";
 import type { TeklifVerisi } from "@/lib/teklif";
 
 function teklifVerisi(row: Record<string, string>): TeklifVerisi | null {
@@ -59,10 +60,12 @@ function parseTutar(tutar: string): number {
 
 export function TeklifListesi() {
   const store = useMukellefStore();
+  const [tasarim] = useTeklifTasarim();
   const seed = useMemo(() => [], []);
   const rows = store?.getExtraRows(TEKLIF_LISTESI_STORE_KEY, seed) ?? seed;
   const [query, setQuery] = useState("");
   const [onayModalRowId, setOnayModalRowId] = useState<string | null>(null);
+  const [tasarimAcik, setTasarimAcik] = useState(false);
 
   const filtered = useMemo(() => {
     if (!query.trim()) return rows;
@@ -119,6 +122,14 @@ export function TeklifListesi() {
             title="Excel'e aktar"
           >
             <FileDown size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setTasarimAcik(true)}
+            className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-primary hover:text-primary"
+          >
+            <Palette size={13} />
+            Teklif Tasarımı / Logo
           </button>
           <Link
             href="/mukellef/teklif/teklif-olustur"
@@ -211,7 +222,7 @@ export function TeklifListesi() {
                             <>
                               <button
                                 type="button"
-                                onClick={() => void teklifPdfAc(veri, store)}
+                                onClick={() => void teklifPdfAc(veri, tasarim, store)}
                                 title="Teklifi PDF olarak görüntüle / yazdır"
                                 className="flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:border-primary hover:text-primary"
                               >
@@ -220,7 +231,7 @@ export function TeklifListesi() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => void teklifPdfAc(veri, store, true)}
+                                onClick={() => void teklifPdfAc(veri, tasarim, store, true)}
                                 aria-label="PDF indir"
                                 title="PDF indir"
                                 className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-text hover:bg-muted-bg hover:text-foreground"
@@ -257,6 +268,7 @@ export function TeklifListesi() {
       </div>
     </Card>
 
+    {tasarimAcik ? <TeklifTasarimModal onClose={() => setTasarimAcik(false)} /> : null}
     {onayModalRow ? (
       <Modal
         title="Müşteri Onay Sayfası (Demo Önizleme)"

@@ -1,20 +1,22 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { FileText, Plus, RefreshCw, Save, Search, User, X } from "lucide-react";
+import { FileText, Plus, RefreshCw, Save, Search, User, UserPlus, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
-import { useMukellefStore, type CariSecenek } from "@/lib/mukellef-store";
+import { CARI_STORE_KEY, useMukellefStore, type CariSecenek } from "@/lib/mukellef-store";
 import { PRODUCT_CATALOG, BIRIM_OPTIONS, KDV_OPTIONS, CURRENCY_OPTIONS } from "@/lib/document-modules";
 import {
   formatSayi,
   hesaplaTeklif,
   sonrakiTeklifNo,
   type TeklifKalemVerisi,
+  type TeklifMusteri,
   type TeklifVerisi,
 } from "@/lib/teklif";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "../tanimlar/shared";
 import { STOK_LISTESI_STORE_KEY } from "../stok/StokKartiEkle";
-import { teklifPdfAc } from "./teklif-ortak";
+import { teklifPdfAc, useTeklifTasarim, verenBilgisi } from "./teklif-ortak";
+import { TeklifVerenKarti } from "./TeklifTasarimi";
 
 export const TEKLIF_LISTESI_STORE_KEY = "teklif/teklif-listesi";
 
@@ -88,12 +90,37 @@ function gunEkle(yerel: string, gun: number): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+const BOS_MUSTERI: TeklifMusteri = {
+  unvan: "",
+  yetkili: "",
+  adres: "",
+  ilIlce: "",
+  vkn: "",
+  vergiDairesi: "",
+  telefon: "",
+  eposta: "",
+};
+
+function cariyiMusteriyeCevir(m: CariSecenek): TeklifMusteri {
+  return {
+    unvan: m.name,
+    yetkili: m.yetkili ?? "",
+    adres: m.adres ?? "",
+    ilIlce: m.ilIlce ?? "",
+    vkn: m.vkn ?? "",
+    vergiDairesi: m.vergiDairesi ?? "",
+    telefon: m.telefon ?? "",
+    eposta: m.eposta ?? "",
+  };
+}
+
 const kucukInput =
   "rounded-lg border border-border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary";
 
 export function TeklifOlustur() {
   const store = useMukellefStore();
   const demo = store?.demo ?? true;
+  const [tasarim] = useTeklifTasarim();
 
   const mevcutNolar = useMemo(
     () => (store?.getExtraRows(TEKLIF_LISTESI_STORE_KEY, []) ?? []).map((r) => r["Teklif No"] ?? ""),
@@ -114,9 +141,20 @@ export function TeklifOlustur() {
     return [...stok, ...demoKatalog];
   }, [store, demo]);
 
-  const [musteriQuery, setMusteriQuery] = useState("");
-  const [musteri, setMusteri] = useState<CariSecenek | null>(null);
+  // Teklif Alan (müşteri): cariden seçilebilir ya da elle girilebilir
+  const [alan, setAlan] = useState<TeklifMusteri>(BOS_MUSTERI);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [cariyeKaydet, setCariyeKaydet] = useState(true);
+  const musteriQuery = alan.unvan;
+  const kayitliCari = useMemo(
+    () =>
+      (store?.cariler ?? []).find(
+        (c) => c.name.toLocaleLowerCase("tr-TR") === alan.unvan.trim().toLocaleLowerCase("tr-TR"),
+      ) ?? null,
+    [store?.cariler, alan.unvan],
+  );
+  const yeniMusteri = alan.unvan.trim().length > 0 && !kayitliCari;
+  const alanGuncelle = (patch: Partial<TeklifMusteri>) => setAlan((a) => ({ ...a, ...patch }));
 
   const [teklifNo, setTeklifNo] = useState(() => sonrakiTeklifNo(mevcutNolar));
   const [teklifTarihi, setTeklifTarihi] = useState(yerelSimdi);
@@ -131,7 +169,7 @@ export function TeklifOlustur() {
   const [gecerlilikBirim, setGecerlilikBirim] = useState<"İş Günü" | "Gün">("İş Günü");
   const [kalemler, setKalemler] = useState<KalemForm[]>(() => [yeniKalem()]);
   const [altIskonto, setAltIskonto] = useState("");
-  const [aciklama, setAciklama] = useState("");
+  const [aciklama, setAciklama] = useState(() => tasarim.varsayilanAciklama ?? "");
 
   const doviz = CURRENCY_OPTIONS[dovizIdx];
 
@@ -142,8 +180,7 @@ export function TeklifOlustur() {
   }, [musteriQuery, store?.cariler]);
 
   const musteriSec = (m: CariSecenek) => {
-    setMusteri(m);
-    setMusteriQuery(m.name);
+    setAlan(cariyiMusteriyeCevir(m));
     setDropdownOpen(false);
     // Carinin tanımlı iskontosu varsa boş satırlara uygula
     const isk = trSayi(m.iskonto);
@@ -169,15 +206,16 @@ export function TeklifOlustur() {
     termin,
     gecerlilikSure: Math.max(0, Math.floor(sayi(gecerlilikSure))),
     gecerlilikBirim,
+    veren: verenBilgisi(tasarim),
     musteri: {
-      unvan: musteri?.name ?? musteriQuery.trim(),
-      yetkili: musteri?.yetkili ?? "",
-      adres: musteri?.adres ?? "",
-      ilIlce: musteri?.ilIlce ?? "",
-      vkn: musteri?.vkn ?? "",
-      vergiDairesi: musteri?.vergiDairesi ?? "",
-      telefon: musteri?.telefon ?? "",
-      eposta: musteri?.eposta ?? "",
+      unvan: alan.unvan.trim(),
+      yetkili: alan.yetkili.trim(),
+      adres: alan.adres.trim(),
+      ilIlce: alan.ilIlce.trim(),
+      vkn: alan.vkn.trim(),
+      vergiDairesi: alan.vergiDairesi.trim(),
+      telefon: alan.telefon.trim(),
+      eposta: alan.eposta.trim(),
     },
     kalemler: kalemler
       .filter((k) => k.urun.trim())
@@ -214,7 +252,7 @@ export function TeklifOlustur() {
   const dogrula = (): TeklifVerisi | null => {
     const v = veriOlustur();
     if (!v.musteri.unvan) {
-      store?.pushToast("Lütfen bir müşteri (cari) seçin.", "destructive");
+      store?.pushToast("Lütfen teklif alan firmanın ünvanını girin ya da cariden seçin.", "destructive");
       return null;
     }
     if (v.kalemler.length === 0) {
@@ -225,8 +263,8 @@ export function TeklifOlustur() {
   };
 
   const sifirla = () => {
-    setMusteriQuery("");
-    setMusteri(null);
+    setAlan(BOS_MUSTERI);
+    setCariyeKaydet(true);
     setTeklifTarihi(yerelSimdi());
     setVadeSecim(7);
     setVadeTarihi(gunEkle(yerelSimdi(), 7));
@@ -234,7 +272,40 @@ export function TeklifOlustur() {
     setTermin("");
     setKalemler([yeniKalem()]);
     setAltIskonto("");
-    setAciklama("");
+    setAciklama(tasarim.varsayilanAciklama ?? "");
+  };
+
+  /** Teklifteki yeni müşteriyi Cari Listesi'ne ekler. */
+  const cariOlarakKaydet = (m: TeklifMusteri) => {
+    if (!store) return;
+    const mevcut = store.getExtraRows(CARI_STORE_KEY, []);
+    const [ilce, il] = m.ilIlce.includes("/") ? m.ilIlce.split("/").map((x) => x.trim()) : ["", m.ilIlce.trim()];
+    store.addExtraRow(
+      CARI_STORE_KEY,
+      {
+        __rowId: `cari-${Date.now()}`,
+        "Cari Kodu": `2025${String(mevcut.length + 1).padStart(8, "0")}`,
+        "Cari Ünvan": m.unvan,
+        Yetkili: m.yetkili || "—",
+        Tip: m.vkn.replace(/\D/g, "").length === 11 ? "Bireysel" : "Kurumsal",
+        "Kart Tipi": "Müşteri",
+        Bakiye: "0,00 ₺",
+        "Bakiye Durum": "—",
+        "Bakiye Sayi": "0",
+        "Vergi/TC Kimlik No": m.vkn || "—",
+        "MERSİS No": "—",
+        "Vergi Dairesi": m.vergiDairesi || "—",
+        "E-Fatura Mükellefi": "—",
+        "İskonto Oranı": "—",
+        Adres: m.adres || "—",
+        "İl": il || "—",
+        "İlçe": ilce || "—",
+        Telefon: m.telefon || "—",
+        GSM: "—",
+        "E-posta": m.eposta || "—",
+      },
+      [],
+    );
   };
 
   const kaydet = (pdfAc: boolean) => {
@@ -244,6 +315,7 @@ export function TeklifOlustur() {
       store.pushToast(`${v.teklifNo} numaralı bir teklif zaten var. Lütfen farklı bir numara girin.`, "destructive");
       return;
     }
+    if (yeniMusteri && cariyeKaydet) cariOlarakKaydet(v.musteri);
     const t = hesaplaTeklif(v);
     const vade = new Date(v.vadeTarihi);
     store.addExtraRow(
@@ -264,15 +336,18 @@ export function TeklifOlustur() {
       },
       [],
     );
-    store.pushToast(`${v.teklifNo} numaralı teklif oluşturuldu.`, "success");
-    if (pdfAc) void teklifPdfAc(v, store);
+    store.pushToast(
+      `${v.teklifNo} numaralı teklif oluşturuldu.${yeniMusteri && cariyeKaydet ? " Müşteri cari listesine eklendi." : ""}`,
+      "success",
+    );
+    if (pdfAc) void teklifPdfAc(v, tasarim, store);
     setTeklifNo(sonrakiTeklifNo([...mevcutNolar, v.teklifNo]));
     sifirla();
   };
 
   const onizle = () => {
     const v = dogrula();
-    if (v) void teklifPdfAc(v, store);
+    if (v) void teklifPdfAc(v, tasarim, store);
   };
 
   return (
@@ -283,16 +358,32 @@ export function TeklifOlustur() {
       }}
       className="flex flex-col gap-4 pb-4"
     >
+      <TeklifVerenKarti />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="flex flex-col gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#EFF6FF] text-primary">
-              <User size={16} />
-            </span>
-            <div>
-              <h2 className="text-sm font-bold text-foreground">Müşteri Bilgileri</h2>
-              <p className="text-xs text-muted-text">Teklif verilecek cariyi seçin.</p>
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#EFF6FF] text-primary">
+                <User size={16} />
+              </span>
+              <div>
+                <h2 className="text-sm font-bold text-foreground">Teklif Alan (Müşteri)</h2>
+                <p className="text-xs text-muted-text">Cariden seçin ya da yeni müşteri bilgilerini yazın.</p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                setAlan(BOS_MUSTERI);
+                setCariyeKaydet(true);
+                setDropdownOpen(false);
+              }}
+              className={`${secondaryButtonClass} shrink-0`}
+              title="Formu temizleyip yeni müşteri bilgisi girin"
+            >
+              <UserPlus size={13} />
+              Yeni Müşteri
+            </button>
           </div>
 
           <div className="relative">
@@ -300,17 +391,16 @@ export function TeklifOlustur() {
             <input
               value={musteriQuery}
               onChange={(e) => {
-                setMusteriQuery(e.target.value);
-                setMusteri(null);
+                alanGuncelle({ unvan: e.target.value });
                 setDropdownOpen(true);
               }}
               onFocus={() => setDropdownOpen(true)}
               onBlur={() => setTimeout(() => setDropdownOpen(false), 150)}
-              placeholder={(store?.cariler.length ?? 0) > 0 ? "Müşteri ünvanı ara..." : "Önce Cari Ekle'den müşteri ekleyin"}
-              className="w-full rounded-lg border border-border bg-background py-2.5 pl-8 pr-3 text-sm outline-none focus:border-primary"
+              placeholder="Firma ünvanı — cari ara ya da yeni ünvan yaz"
+              className="w-full rounded-lg border border-border bg-background py-2.5 pl-8 pr-3 text-sm font-semibold outline-none focus:border-primary"
             />
             {dropdownOpen && eslesen.length > 0 ? (
-              <div className="absolute left-0 top-[calc(100%+4px)] z-20 w-full overflow-hidden rounded-lg border border-border bg-card shadow-[0_18px_40px_-18px_rgba(15,23,42,0.35)]">
+              <div className="absolute left-0 top-[calc(100%+4px)] z-20 max-h-64 w-full overflow-y-auto rounded-lg border border-border bg-card shadow-[0_18px_40px_-18px_rgba(15,23,42,0.35)]">
                 {eslesen.map((m) => (
                   <button
                     key={`${m.name}-${m.vkn}`}
@@ -326,23 +416,51 @@ export function TeklifOlustur() {
             ) : null}
           </div>
 
-          <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 border-t border-border pt-3 text-xs sm:grid-cols-2">
-            {[
-              ["Ünvan", musteri?.name],
-              ["Yetkili", musteri?.yetkili],
-              ["V.D. / No", [musteri?.vergiDairesi, musteri?.vkn].filter(Boolean).join(" / ")],
-              ["Telefon", musteri?.telefon],
-              ["Adres", [musteri?.adres, musteri?.ilIlce].filter(Boolean).join(" — ")],
-              ["E-posta", musteri?.eposta],
-            ].map(([e, d]) => (
-              <div key={e} className="flex justify-between gap-2">
-                <span className="shrink-0 text-muted-text">{e}</span>
-                <span className="truncate text-right font-medium text-foreground" title={d || ""}>
-                  {d || "—"}
-                </span>
-              </div>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {(
+              [
+                ["yetkili", "Yetkili"],
+                ["telefon", "Telefon"],
+                ["vergiDairesi", "Vergi Dairesi"],
+                ["vkn", "VKN / TCKN"],
+                ["eposta", "E-posta"],
+                ["ilIlce", "İlçe / İl"],
+              ] as [keyof TeklifMusteri, string][]
+            ).map(([k, etiket]) => (
+              <label key={k} className="flex flex-col gap-1 text-xs">
+                <span className="font-medium text-muted-text">{etiket}</span>
+                <input
+                  value={alan[k]}
+                  onChange={(e) => alanGuncelle({ [k]: e.target.value })}
+                  className={`${kucukInput} py-2 text-sm`}
+                />
+              </label>
             ))}
+            <label className="flex flex-col gap-1 text-xs sm:col-span-2">
+              <span className="font-medium text-muted-text">Adres</span>
+              <input
+                value={alan.adres}
+                onChange={(e) => alanGuncelle({ adres: e.target.value })}
+                className={`${kucukInput} py-2 text-sm`}
+              />
+            </label>
           </div>
+
+          {kayitliCari ? (
+            <p className="rounded-lg bg-success-bg px-3 py-2 text-[11.5px] text-success-text">
+              Kayıtlı cari seçildi. Buradaki değişiklikler yalnızca bu teklifte kullanılır.
+            </p>
+          ) : yeniMusteri ? (
+            <label className="flex items-center gap-2 rounded-lg bg-[#EFF6FF] px-3 py-2 text-[11.5px] text-primary">
+              <input
+                type="checkbox"
+                checked={cariyeKaydet}
+                onChange={(e) => setCariyeKaydet(e.target.checked)}
+                className="h-3.5 w-3.5 accent-primary"
+              />
+              Yeni müşteri — teklif oluşturulunca cari listesine de kaydet
+            </label>
+          ) : null}
 
           <button
             type="button"

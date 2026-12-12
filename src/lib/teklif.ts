@@ -27,7 +27,25 @@ export interface TeklifMusteri {
   eposta: string;
 }
 
+/** Teklifi veren firma (teklif oluşturulduğu andaki bilgiler saklanır; logo
+ * saklanmaz, çıktı alınırken Teklif Tasarımı'ndaki güncel logo kullanılır). */
+export interface TeklifVeren {
+  unvan: string;
+  adres: string;
+  telefon: string;
+  gsm: string;
+  eposta: string;
+  website: string;
+  vergiDairesi: string;
+  vergiNo: string;
+  /** Başlık bandı, ör. "Fiyat Teklifi" */
+  baslik: string;
+  /** Alt bant metni (boşsa web adresi) */
+  altBilgi: string;
+}
+
 export interface TeklifVerisi {
+  veren?: TeklifVeren;
   teklifNo: string;
   /** "YYYY-MM-DDTHH:mm" (yerel) */
   teklifTarihi: string;

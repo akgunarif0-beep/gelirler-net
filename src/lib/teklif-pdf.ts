@@ -23,10 +23,15 @@ export interface TeklifFirma {
   telefon: string;
   eposta: string;
   website: string;
+  gsm?: string;
   vergiDairesi: string;
   vergiNo: string;
-  /** data:image/...;base64 — Ayarlar > Genel > Firma Logosu */
+  /** data:image/...;base64 — Teklif Tasarımı / Ayarlar > Genel > Firma Logosu */
   logoDataUrl: string | null;
+  /** Başlık bandındaki metin, ör. "Fiyat Teklifi" */
+  baslik?: string;
+  /** Alt bantta ortada görünen metin (boşsa web adresi) */
+  altBilgi?: string;
 }
 
 const PAGE_W = 210;
@@ -70,7 +75,7 @@ export async function teklifPdfOlustur(veri: TeklifVerisi, firma: TeklifFirma): 
   registerTurkishFont(doc);
   doc.setLineHeightFactor(1.2);
   doc.setProperties({
-    title: `Fiyat Teklifi ${veri.teklifNo}`,
+    title: `${firma.baslik || "Fiyat Teklifi"} ${veri.teklifNo}`,
     subject: `${firma.unvan} — ${veri.musteri.unvan}`,
     creator: "gelirler.net",
   });
@@ -131,6 +136,7 @@ export async function teklifPdfOlustur(veri: TeklifVerisi, firma: TeklifFirma): 
     }
     const iletisim: [string, string][] = [
       ["Tel", firma.telefon],
+      ["Gsm", firma.gsm ?? ""],
       ["E-Posta", firma.eposta],
       ["Web", firma.website],
       ["Vergi D./No", [firma.vergiDairesi, firma.vergiNo].filter(Boolean).join(" / ")],
@@ -146,7 +152,7 @@ export async function teklifPdfOlustur(veri: TeklifVerisi, firma: TeklifFirma): 
     const bantY = Math.max(M + 30, y + 1);
     doc.setFillColor(...GRI_BANT);
     doc.rect(M, bantY, CW, 7, "F");
-    yazi(`Fiyat Teklifi (${veri.doviz})`, PAGE_W / 2, bantY + 5, { boyut: 11.5, kalin: true, hiza: "center", renk: [70, 70, 70] });
+    yazi(`${firma.baslik || "Fiyat Teklifi"} (${veri.doviz})`, PAGE_W / 2, bantY + 5, { boyut: 11.5, kalin: true, hiza: "center", renk: [70, 70, 70] });
 
     // Müşteri (sol) ve teklif bilgileri (sağ)
     let ly = bantY + 13;
@@ -195,8 +201,9 @@ export async function teklifPdfOlustur(veri: TeklifVerisi, firma: TeklifFirma): 
     doc.setFillColor(...GRI_BANT);
     doc.rect(M, FOOTER_Y, CW, 6, "F");
     yazi(`Sayfa No:${sayfa}`, M + 3, FOOTER_Y + 4.1, { boyut: 7.5, kalin: true, renk: [60, 60, 60] });
-    if (firma.website) {
-      yazi(firma.website, PAGE_W / 2, FOOTER_Y + 4.1, { boyut: 7.5, kalin: true, hiza: "center", renk: [60, 60, 60] });
+    const alt = firma.altBilgi || firma.website;
+    if (alt) {
+      yazi(alt.slice(0, 110), PAGE_W / 2, FOOTER_Y + 4.1, { boyut: 7.5, kalin: true, hiza: "center", renk: [60, 60, 60] });
     }
   };
 
