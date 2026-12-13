@@ -37,10 +37,10 @@ export function PaketlerSection({
   const mevcut = lisansli ? aktifPlan : null;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="@container flex flex-col gap-5">
       <PageHeading title="Paketler" subtitle="Aboneliğinizi görüntüleyin ve planınızı yönetin" />
 
-      <Card className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <Card className="flex flex-col gap-3 @lg:flex-row @lg:items-center @lg:justify-between">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <Sparkles size={20} />
@@ -67,7 +67,7 @@ export function PaketlerSection({
       </Card>
 
       <SectionLabel>PLANLAR</SectionLabel>
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3 lg:gap-5">
         {(["Başlangıç", "Profesyonel", "Kurumsal"] as const).map((ad) => {
           const f = fiyatlar.find((p) => p.plan === ad);
           const ozel = !f || f.custom || !f.monthly;
@@ -80,16 +80,16 @@ export function PaketlerSection({
                 secili ? "border-2 border-primary shadow-[0_20px_44px_-24px_rgba(30,64,175,0.4)]" : "border-border",
               )}
             >
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-base font-bold text-foreground">{ad}</span>
                 {secili ? (
-                  <span className="rounded-full bg-primary px-2.5 py-1 text-[11px] font-bold text-white">Mevcut Plan</span>
+                  <span className="whitespace-nowrap rounded-full bg-primary px-2.5 py-1 text-[11px] font-bold text-white">Mevcut Plan</span>
                 ) : null}
               </div>
               <span className="text-xs text-muted-text">{PLAN_ACIKLAMALARI[ad]}</span>
               <div>
                 {ozel ? (
-                  <span className="text-[24px] font-bold text-foreground">Özel Fiyatlandırma</span>
+                  <span className="text-xl font-bold leading-tight text-foreground">Özel Fiyatlandırma</span>
                 ) : (
                   <>
                     <span className="text-[28px] font-bold text-foreground">{tl(f.monthly)}</span>

@@ -34,8 +34,9 @@ function LisansRozeti({ session }: { session: Session }) {
   if (session.isKurucu) {
     // Yönetici bir müşteri panelini önizliyor — gerçek bir müşteri lisansı yok.
     return (
-      <span className="flex items-center gap-1.5 rounded-full bg-muted-bg px-3 py-1.5 text-xs font-semibold text-muted-text">
-        Yönetici önizlemesi
+      <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted-bg px-3 py-1.5 text-xs font-semibold text-muted-text">
+        <span className="hidden md:inline">Yönetici önizlemesi</span>
+        <span className="md:hidden">Önizleme</span>
       </span>
     );
   }
@@ -44,18 +45,23 @@ function LisansRozeti({ session }: { session: Session }) {
   if (lisans.durum === "lisansli") {
     const bitis = lisans.bitisTarihi ? new Date(lisans.bitisTarihi).toLocaleDateString("tr-TR") : undefined;
     return (
-      <span className="flex items-center gap-1.5 rounded-full bg-success-bg px-3 py-1.5 text-xs font-semibold text-success-text">
-        <CircleCheck size={13} />
-        Lisans aktif{bitis ? ` · ${bitis} tarihine kadar` : ""}
+      <span
+        title={`Lisans aktif${bitis ? ` · ${bitis} tarihine kadar` : ""}`}
+        className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-success-bg px-2.5 py-1.5 text-xs font-semibold text-success-text sm:px-3"
+      >
+        <CircleCheck size={13} className="shrink-0" />
+        <span className="hidden sm:inline">Lisans aktif</span>
+        {bitis ? <span className="hidden 2xl:inline">· {bitis} tarihine kadar</span> : null}
+        {bitis ? <span className="hidden xl:inline 2xl:hidden">· {bitis}</span> : null}
       </span>
     );
   }
 
   if (lisans.durum === "suresi-doldu") {
     return (
-      <span className="flex items-center gap-2 rounded-full bg-destructive-bg px-3 py-1.5 text-xs font-semibold text-destructive-text">
-        <TriangleAlert size={13} />
-        Deneme süreniz doldu
+      <span className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-destructive-bg px-2.5 py-1.5 text-xs font-semibold text-destructive-text sm:px-3">
+        <TriangleAlert size={13} className="shrink-0" />
+        <span className="hidden md:inline">Deneme süreniz doldu</span>
         <Link href="/lisans-satin-al" className="underline underline-offset-2 hover:no-underline">
           Ödeme Yap
         </Link>
@@ -64,9 +70,13 @@ function LisansRozeti({ session }: { session: Session }) {
   }
 
   return (
-    <span className="flex items-center gap-2 rounded-full bg-warning-bg-strong px-3 py-1.5 text-xs font-semibold text-warning-text">
-      <CalendarClock size={13} />
-      Deneme süresi: {lisans.kalanGun} gün kaldı
+    <span
+      title={`Deneme süresi: ${lisans.kalanGun} gün kaldı`}
+      className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-warning-bg-strong px-2.5 py-1.5 text-xs font-semibold text-warning-text sm:px-3"
+    >
+      <CalendarClock size={13} className="shrink-0" />
+      <span className="hidden xl:inline">Deneme süresi: {lisans.kalanGun} gün kaldı</span>
+      <span className="xl:hidden">{lisans.kalanGun} gün</span>
       <Link href="/lisans-satin-al" className="underline underline-offset-2 hover:no-underline">
         Ödeme Yap
       </Link>
@@ -144,54 +154,61 @@ export function MukellefHeader({
   };
 
   return (
-    <header className="relative flex h-16 shrink-0 items-center justify-between border-b border-border bg-card px-7">
-      <div className="flex items-center gap-4">
+    <header className="relative flex h-16 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3 sm:px-5 lg:px-7">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3 lg:gap-4">
         <button
           type="button"
           onClick={onToggleCollapsed}
           aria-label={collapsed ? "Menüyü genişlet" : "Menüyü daralt"}
-          className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted-bg text-foreground/70 transition-colors hover:text-foreground"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted-bg text-foreground/70 transition-colors hover:text-foreground lg:h-8 lg:w-8"
         >
-          <Menu size={15} />
+          <Menu size={16} />
         </button>
-        <span className="text-sm font-semibold text-foreground">{title}</span>
+        <span className="hidden min-w-0 truncate text-sm font-semibold text-foreground sm:block" title={title}>
+          {title}
+        </span>
         <button
           type="button"
           onClick={() => setAddOpen(true)}
-          className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 pl-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#1B3696]"
+          aria-label="Ekle"
+          className="flex shrink-0 items-center gap-1.5 rounded-lg bg-primary px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1B3696] sm:px-3 sm:pl-2.5"
         >
           <Plus size={14} />
-          Ekle
+          <span className="hidden sm:inline">Ekle</span>
         </button>
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 lg:gap-3">
         <LisansRozeti session={session} />
         <button
           type="button"
           onClick={() => router.push("/mukellef/e-belge-kontor")}
-          title="e-Belge Kontör satın al"
+          title={`E-belge kalan kontör: ${ebelgeKontorKalan.toLocaleString("tr-TR")} — kontör satın al`}
           className={cn(
-            "rounded-full px-3 py-1.5 text-xs font-bold transition-colors",
+            "flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-bold transition-colors sm:px-3",
             ebelgeKontorKalan > 0
               ? "bg-[#EFF6FF] text-primary hover:bg-[#E4ECFC]"
               : "bg-destructive-bg text-destructive-text hover:bg-[#FCDCDC]",
           )}
         >
-          E-belge kalan kontör: {ebelgeKontorKalan.toLocaleString("tr-TR")}
+          <span className="hidden 2xl:inline">E-belge kalan kontör:</span>
+          <span className="2xl:hidden">Kontör:</span>
+          <span className="tabular-nums">{ebelgeKontorKalan.toLocaleString("tr-TR")}</span>
         </button>
         <button
           type="button"
           onClick={() => setCalendarOpen(true)}
-          className="flex items-center gap-2 rounded-[9px] border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground/80 transition-colors hover:border-primary hover:text-primary"
+          aria-label="Takvim"
+          title="Takvim"
+          className="flex h-[34px] shrink-0 items-center gap-2 rounded-[9px] border border-border bg-card px-2.5 text-xs font-semibold text-foreground/80 transition-colors hover:border-primary hover:text-primary xl:px-3.5"
         >
           <CalendarDays size={14} />
-          Takvim
+          <span className="hidden xl:inline">Takvim</span>
         </button>
         <button
           type="button"
           onClick={() => router.push("/mukellef/destek")}
           aria-label="Destek mesajları"
-          className="relative flex h-[34px] w-[34px] items-center justify-center rounded-[9px] bg-muted-bg text-foreground/70 transition-colors hover:text-foreground"
+          className="relative flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[9px] bg-muted-bg text-foreground/70 transition-colors hover:text-foreground"
         >
           <MessageCircle size={15} />
           {openTickets > 0 ? (
@@ -205,7 +222,7 @@ export function MukellefHeader({
             type="button"
             onClick={() => setNotifOpen((v) => !v)}
             aria-label="Bildirimler"
-            className="relative flex h-[34px] w-[34px] items-center justify-center rounded-[9px] bg-muted-bg text-foreground/70 transition-colors hover:text-foreground"
+            className="relative flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[9px] bg-muted-bg text-foreground/70 transition-colors hover:text-foreground"
           >
             <Bell size={15} />
             {reminders.length > 0 || yeniSiparisler.length > 0 || yanitlananTeklifler.length > 0 || openTickets > 0 ? (
@@ -215,7 +232,7 @@ export function MukellefHeader({
           {notifOpen ? (
             <>
               <div className="fixed inset-0 z-[95]" onClick={() => setNotifOpen(false)} />
-              <div className="absolute right-0 top-[calc(100%+8px)] z-[96] flex max-h-[70vh] w-[320px] flex-col rounded-2xl border border-border bg-card p-3 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.45)]">
+              <div className="absolute right-0 top-[calc(100%+8px)] z-[96] flex max-h-[70vh] w-[min(320px,calc(100vw-1.5rem))] flex-col rounded-2xl border border-border bg-card p-3 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.45)]">
                 <div className="mb-2 flex items-center justify-between px-1">
                   <span className="text-sm font-bold text-foreground">Bildirimler</span>
                   <span className="text-xs text-muted-text">
@@ -380,7 +397,7 @@ export function MukellefHeader({
           ) : null}
         </div>
         <div
-          className="flex h-[34px] w-[34px] items-center justify-center rounded-full bg-primary text-xs font-bold text-white"
+          className="hidden h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white sm:flex"
           title={session.name}
         >
           {initials(session.name)}

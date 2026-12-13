@@ -14,7 +14,7 @@ export function SubNavTabs({
   const pathname = usePathname();
 
   return (
-    <div className="flex flex-wrap gap-1.5 border-b border-border pb-0">
+    <div className="-mx-3 flex gap-1.5 overflow-x-auto border-b border-border px-3 pb-0 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
       {items.map((item) => {
         const href = `${basePath}/${item.slug}`;
         const active = pathname === href;
@@ -23,7 +23,7 @@ export function SubNavTabs({
             key={item.slug}
             href={href}
             className={cn(
-              "flex items-center gap-1.5 rounded-t-lg border-b-2 px-3.5 py-2 text-sm font-medium transition-colors",
+              "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-lg border-b-2 px-3.5 py-2 text-sm font-medium transition-colors",
               active
                 ? "border-primary text-primary"
                 : "border-transparent text-muted-text hover:text-foreground",

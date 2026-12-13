@@ -73,13 +73,30 @@ const DAGILIM_LEGEND = [
 ];
 
 
-function StatMini({ label, value, tone = "default" }: { label: string; value: string; tone?: "default" | "destructive" | "warning" }) {
+function StatMini({
+  label,
+  value,
+  tone = "default",
+  href,
+}: {
+  label: string;
+  value: string;
+  tone?: "default" | "destructive" | "warning";
+  href?: string;
+}) {
+  const Kap = href ? Link : "div";
   return (
-    <div className="rounded-[10px] border border-border bg-background p-3">
-      <div className="text-[10.5px] font-bold tracking-wide text-muted-text">{label}</div>
+    <Kap
+      href={href ?? ""}
+      className={cn(
+        "flex min-w-0 flex-col justify-between rounded-[10px] border border-border bg-background p-3",
+        href && "transition-colors hover:border-primary/60 hover:bg-[#EFF6FF]/60 focus-visible:outline-2 focus-visible:outline-primary",
+      )}
+    >
+      <div className="text-[10.5px] font-bold leading-snug tracking-wide text-muted-text [overflow-wrap:anywhere]">{label}</div>
       <div
         className={cn(
-          "mt-1 text-[19px] font-bold",
+          "mt-1 text-lg font-bold tabular-nums sm:text-[19px]",
           tone === "destructive" && "text-destructive",
           tone === "warning" && "text-[#F59E0B]",
           tone === "default" && "text-foreground",
@@ -87,7 +104,7 @@ function StatMini({ label, value, tone = "default" }: { label: string; value: st
       >
         {value}
       </div>
-    </div>
+    </Kap>
   );
 }
 
@@ -105,6 +122,20 @@ export function MukellefDashboard({ session }: { session: Session }) {
   const yaklasanlar = tumHatirlaticilar.filter((r) => r.tarih > bugunStr).slice(0, 6);
   const sifirTL = (v: string) => (demo ? v : "₺0,00");
   const yeniSiparisler = (store?.eticaretSiparisleri ?? []).filter((s) => s.durum === "Yeni");
+
+  // e-Belge kartları: kayıtlı belgelerden canlı sayım
+  const belgeler = (anahtar: string) => store?.getDocumentRows(anahtar) ?? [];
+  const say = (satirlar: Record<string, string>[], desen: RegExp, alan = "durum") =>
+    String(satirlar.filter((r) => desen.test(r[alan] ?? "")).length);
+  const gelenEF = belgeler("e-faturalar/gelen-e-faturalar");
+  const gidenEF = belgeler("e-faturalar/giden-e-faturalar");
+  const gidenEA = belgeler("e-arsiv-faturalari/giden-e-arsiv-faturalari");
+  const gelenEI = belgeler("e-irsaliyeler/gelen-e-irsaliyeler");
+  const gidenEI = belgeler("e-irsaliyeler/giden-e-irsaliyeler");
+  const buAyEki = (() => {
+    const d = new Date();
+    return `.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
+  })();
 
   const [editMode, setEditMode] = useState(false);
   const [shortcuts, setShortcuts] = useKaliciDurum<Shortcut[]>("dashboard/kisayollar", DEFAULT_SHORTCUTS, TEMIZ_SHORTCUTS);
@@ -151,11 +182,11 @@ export function MukellefDashboard({ session }: { session: Session }) {
 
 
   return (
-    <div className="flex items-start gap-5">
+    <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
       {/* MAIN COLUMN */}
-      <div className="flex min-w-0 flex-1 flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <h1 className="text-[22px] font-bold text-foreground">Merhaba, {session.name.split(" ")[0]} 👋</h1>
+      <div className="@container flex min-w-0 flex-1 flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-xl font-bold text-foreground sm:text-[22px]">Merhaba, {session.name.split(" ")[0]} 👋</h1>
           <div className="flex gap-2">
             <button
               type="button"
@@ -287,7 +318,7 @@ export function MukellefDashboard({ session }: { session: Session }) {
               Henüz kısayol yok. &quot;Yeni Kısayol&quot; ile ekleyebilirsiniz.
             </p>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 @lg:grid-cols-3 @4xl:grid-cols-4">
               {shortcuts.map((s) => (
                 <div key={s.id} className="relative rounded-xl border border-border bg-card p-3.5">
                   {editMode ? (
@@ -328,7 +359,7 @@ export function MukellefDashboard({ session }: { session: Session }) {
         </div>
 
         {/* Borçlar/Alacaklar + Finansal Dağılım */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.15fr_1fr]">
+        <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-[1.15fr_1fr]">
           <div className="rounded-[14px] border border-border bg-card p-5">
             <span className="mb-4 block text-sm font-bold text-foreground">Borçlar ve Alacaklar</span>
             <div className="mb-4 flex h-[120px] items-end gap-9 px-5">
@@ -371,7 +402,7 @@ export function MukellefDashboard({ session }: { session: Session }) {
         </div>
 
         {/* Varlıklar + Kaynaklar */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
           <div className="rounded-[14px] border border-border bg-card p-5">
             <span className="mb-3.5 block text-sm font-bold text-foreground">Varlıklar</span>
             <div className="flex flex-col gap-2.5 text-[13px]">
@@ -406,7 +437,7 @@ export function MukellefDashboard({ session }: { session: Session }) {
         </div>
 
         {/* Tahsilatlar + Ödemeler */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
           <div className="rounded-[14px] border border-border bg-card p-5">
             <span className="mb-4 block text-sm font-bold text-foreground">Tahsilatlar</span>
             <div className="flex justify-around">
@@ -458,19 +489,19 @@ export function MukellefDashboard({ session }: { session: Session }) {
         <div className="rounded-[14px] border border-border bg-card p-5">
           <div className="mb-4 flex items-center justify-between">
             <span className="text-sm font-bold text-foreground">e-Fatura</span>
-            <span className="text-xs text-[#94A3B8]">Toplam Fatura: 0</span>
+            <span className="text-xs text-[#94A3B8]">Toplam Fatura: {gelenEF.length + gidenEF.length}</span>
           </div>
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 @3xl:grid-cols-2">
             <div>
               <div className="mb-2.5 flex items-center gap-1.5">
                 <TrendingUp size={13} className="text-primary" />
                 <span className="text-[11.5px] font-bold tracking-wide text-primary">GELEN e-FATURA</span>
               </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <StatMini label="TOPLAM GELEN" value="0" />
-                <StatMini label="ONAY BEKLEYEN" value="0" />
-                <StatMini label="HATA ALAN" value="0" tone="destructive" />
-                <StatMini label="REDDEDİLEN" value="0" tone="destructive" />
+              <div className="grid grid-cols-2 gap-2.5 @lg:grid-cols-4 @3xl:grid-cols-2">
+                <StatMini label="TOPLAM GELEN" value={String(gelenEF.length)} href="/mukellef/e-faturalar/gelen-e-faturalar" />
+                <StatMini label="ONAY BEKLEYEN" value={String(gelenEF.filter((r) => !/kabul|redd/i.test(r.kabulDurumu ?? "")).length)} href="/mukellef/e-faturalar/gelen-e-faturalar" />
+                <StatMini label="HATA ALAN" value={say(gelenEF, /hata/i)} tone="destructive" href="/mukellef/e-faturalar/gelen-e-faturalar" />
+                <StatMini label="REDDEDİLEN" value={say(gelenEF, /redd/i, "kabulDurumu")} tone="destructive" href="/mukellef/e-faturalar/gelen-e-faturalar" />
               </div>
             </div>
             <div>
@@ -478,42 +509,42 @@ export function MukellefDashboard({ session }: { session: Session }) {
                 <TrendingDown size={13} className="text-success rotate-180" />
                 <span className="text-[11.5px] font-bold tracking-wide text-success">GİDEN e-FATURA</span>
               </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <StatMini label="TOPLAM GİDEN" value="0" />
-                <StatMini label="ONAY BEKLEYEN" value="0" />
-                <StatMini label="GÖNDERİLMEYEN" value="0" tone="warning" />
-                <StatMini label="HATA ALAN" value="0" tone="destructive" />
+              <div className="grid grid-cols-2 gap-2.5 @lg:grid-cols-4 @3xl:grid-cols-2">
+                <StatMini label="TOPLAM GİDEN" value={String(gidenEF.length)} href="/mukellef/e-faturalar/giden-e-faturalar" />
+                <StatMini label="ONAY BEKLEYEN" value={say(gidenEF, /bekle/i)} href="/mukellef/e-faturalar/giden-e-faturalar" />
+                <StatMini label="GÖNDERİLMEYEN" value={say(gidenEF, /taslak|gönderilmedi|gonderilmedi/i)} tone="warning" href="/mukellef/e-faturalar/giden-e-faturalar" />
+                <StatMini label="HATA ALAN" value={say(gidenEF, /hata/i)} tone="destructive" href="/mukellef/e-faturalar/giden-e-faturalar" />
               </div>
             </div>
           </div>
         </div>
 
         {/* e-Arşiv + e-İrsaliye */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.2fr_1fr]">
+        <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-[1.2fr_1fr]">
           <div className="rounded-[14px] border border-border bg-card p-5">
             <span className="mb-3.5 block text-sm font-bold text-foreground">e-Arşiv</span>
-            <div className="grid grid-cols-3 gap-2.5">
-              <StatMini label="BU AY GİDEN e-ARŞİV" value="0" />
-              <StatMini label="GİB RAPOR GÖNDERİM HATASI" value="0" tone="destructive" />
-              <StatMini label="İPTAL EDİLEN e-ARŞİV" value="0" />
+            <div className="grid grid-cols-2 gap-2.5 @md:grid-cols-3">
+              <StatMini label="BU AY GİDEN e-ARŞİV" value={String(gidenEA.filter((r) => (r.tarih ?? "").endsWith(buAyEki)).length)} href="/mukellef/e-arsiv-faturalari/giden-e-arsiv-faturalari" />
+              <StatMini label="GİB RAPOR GÖNDERİM HATASI" value={say(gidenEA, /hata/i)} tone="destructive" href="/mukellef/e-arsiv-faturalari/giden-e-arsiv-faturalari" />
+              <StatMini label="İPTAL EDİLEN e-ARŞİV" value={say(gidenEA, /iptal/i)} href="/mukellef/e-arsiv-faturalari/giden-e-arsiv-faturalari" />
             </div>
           </div>
           <div className="rounded-[14px] border border-border bg-card p-5">
             <span className="mb-3.5 block text-sm font-bold text-foreground">e-İrsaliye</span>
             <div className="grid grid-cols-2 gap-2.5">
-              <StatMini label="GELEN e-İRSALİYE" value="0" />
-              <StatMini label="GİDEN e-İRSALİYE" value="0" />
+              <StatMini label="GELEN e-İRSALİYE" value={String(gelenEI.length)} href="/mukellef/e-irsaliyeler/gelen-e-irsaliyeler" />
+              <StatMini label="GİDEN e-İRSALİYE" value={String(gidenEI.length)} href="/mukellef/e-irsaliyeler/giden-e-irsaliyeler" />
             </div>
           </div>
         </div>
       </div>
 
       {/* RIGHT PANEL */}
-      <aside className="flex w-[280px] shrink-0 flex-col gap-3.5">
+      <aside className="grid w-full grid-cols-1 gap-3.5 sm:grid-cols-[repeat(auto-fit,minmax(18rem,1fr))] xl:flex xl:w-[280px] xl:shrink-0 xl:flex-col">
         <button
           type="button"
           onClick={() => setReminderModalOpen(true)}
-          className="flex w-full items-center justify-center gap-2 rounded-[10px] bg-primary p-3 text-sm font-semibold text-white transition-colors hover:bg-[#1B3696]"
+          className="flex w-full items-center justify-center gap-2 rounded-[10px] bg-primary p-3 text-sm font-semibold text-white transition-colors hover:bg-[#1B3696] col-span-full xl:col-span-1"
         >
           <Plus size={14} />
           Yeni Hatırlatıcı Oluştur
