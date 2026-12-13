@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { formatCurrency } from "@/lib/utils";
 import type { PlanPricing } from "@/lib/mock-data";
+import { PLAN_OZELLIKLERI } from "@/lib/plan-ozellikleri";
 
 type BillingCycle = "aylik" | "yillik";
 
@@ -33,48 +34,6 @@ function FeatureItem({ children }: { children: React.ReactNode }) {
     </li>
   );
 }
-
-const BASLANGIC_FEATURES = [
-  "1-3 kullanıcı hesabı",
-  "1 sektörel panel",
-  "Temel mükellef/müşteri yönetimi modülleri",
-  "E-posta destek (48 saat içinde yanıt)",
-  "5GB depolama",
-  "Aylık temel raporlama",
-  "Mobil uygulama erişimi",
-  "Haftalık otomatik yedekleme",
-  "Yardım merkezi ve video kılavuzlar",
-];
-
-const PROFESYONEL_FEATURES = [
-  "4-10 kullanıcı hesabı",
-  "Sınırsız sektörel panel",
-  "Tüm modüller açık",
-  "Tüm resmi entegrasyonlar (SGK, e-Fatura, e-Beyanname)",
-  "Öncelikli destek + canlı sohbet (4 saat yanıt)",
-  "50GB depolama",
-  "API erişimi",
-  "Gelişmiş raporlama ve analitik",
-  "Rol bazlı yetkilendirme",
-  "Günlük otomatik yedekleme",
-  "Kurucu Paneli (CRM) entegrasyonu",
-  "Özel onboarding eğitimi (1 oturum)",
-];
-
-const KURUMSAL_FEATURES = [
-  "10+ kullanıcı, sınırsız ekleme",
-  "Sınırsız sektörel panel + özel panel geliştirme",
-  "Tüm modüller + öncelikli özellik talepleri",
-  "Özel entegrasyon (ERP, banka, muhasebe yazılımları)",
-  "SLA garantisi (%99,9 çalışma süresi, 1 saat yanıt)",
-  "Özel hesap yöneticisi",
-  "Sınırsız depolama",
-  "Yerinde özel eğitim ve kurulum",
-  "Gelişmiş güvenlik ve denetim kaydı (audit log)",
-  "Çoklu ofis / çoklu şube yönetimi",
-  "Özel faturalama ve sözleşme koşulları",
-  "7/24 telefon destek hattı",
-];
 
 /**
  * Sadece Aylık/Yıllık sekmesinin state'ini (ve ona bağlı fiyat kartlarını)
@@ -168,7 +127,7 @@ export function PricingCycleSection({
             </Link>
             <div className="h-px bg-[#F1F5F9]" />
             <ul className="flex flex-col gap-[11px]">
-              {BASLANGIC_FEATURES.map((f) => (
+              {PLAN_OZELLIKLERI.Başlangıç.map((f) => (
                 <FeatureItem key={f}>{f}</FeatureItem>
               ))}
             </ul>
@@ -206,7 +165,7 @@ export function PricingCycleSection({
             </Link>
             <div className="h-px bg-[#DBEAFE]" />
             <ul className="flex flex-col gap-[11px]">
-              {PROFESYONEL_FEATURES.map((f) => (
+              {PLAN_OZELLIKLERI.Profesyonel.map((f) => (
                 <FeatureItem key={f}>{f}</FeatureItem>
               ))}
             </ul>
@@ -238,7 +197,7 @@ export function PricingCycleSection({
             </Link>
             <div className="h-px bg-[#F1F5F9]" />
             <ul className="flex flex-col gap-[11px]">
-              {KURUMSAL_FEATURES.map((f) => (
+              {PLAN_OZELLIKLERI.Kurumsal.map((f) => (
                 <FeatureItem key={f}>{f}</FeatureItem>
               ))}
             </ul>

@@ -143,3 +143,108 @@ export async function gibListesindeAra(kimlik: string): Promise<GibListeSonucu> 
     await fh.close();
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Entegratör üzerinden canlı sorgu (Nilvera)                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * GİB'in canlı kullanıcı listesi yalnızca entegratörlere açık olduğundan
+ * sorgu, ayarlanmışsa Nilvera'nın "VKN ile Sorgular" servisi üzerinden
+ * yapılır:
+ *   GET {NILVERA_API_URL}/general/GlobalCompany/Check/TaxNumber/{vkn}
+ *   Authorization: Bearer {NILVERA_API_KEY}
+ * Ortam değişkenleri (sunucuda .env.local):
+ *   NILVERA_API_KEY  Nilvera'dan alınan API anahtarı
+ *   NILVERA_API_URL  ör. test için https://apitest.nilvera.com (canlı adresi Nilvera verir)
+ */
+
+interface NilveraKayit {
+  TaxNumber?: string | null;
+  Title?: string | null;
+  Name?: string | null;
+  Type?: string | null;
+  DocumentType?: string | null;
+  FirstCreatedTime?: string | null;
+  CreationTime?: string | null;
+}
+
+export type MukellefAramaSonucu = GibListeSonucu | { durum: "servis-hatasi"; hata: string };
+
+/** Aynı numaranın tekrar tekrar ücretli sorguya gitmemesi için kısa önbellek */
+const ONBELLEK_SURE = 12 * 60 * 60 * 1000;
+const onbellek = new Map<string, { zaman: number; sonuc: GibListeSonucu }>();
+
+export function nilveraAyarliMi() {
+  return Boolean(process.env.NILVERA_API_KEY && process.env.NILVERA_API_URL);
+}
+
+async function nilveraIleAra(kimlik: string): Promise<MukellefAramaSonucu> {
+  const eski = onbellek.get(kimlik);
+  if (eski && Date.now() - eski.zaman < ONBELLEK_SURE) return eski.sonuc;
+
+  const kok = (process.env.NILVERA_API_URL ?? "").replace(/\/+$/, "");
+  let yanit: Response;
+  try {
+    yanit = await fetch(`${kok}/general/GlobalCompany/Check/TaxNumber/${encodeURIComponent(kimlik)}`, {
+      headers: { Authorization: `Bearer ${process.env.NILVERA_API_KEY}`, Accept: "application/json" },
+      signal: AbortSignal.timeout(10_000),
+      cache: "no-store",
+    });
+  } catch {
+    return { durum: "servis-hatasi", hata: "Entegratör servisine ulaşılamadı. Lütfen biraz sonra tekrar deneyin." };
+  }
+
+  let sonuc: GibListeSonucu;
+  if (yanit.status === 404) {
+    sonuc = { durum: "yok", listeTarihi: null };
+  } else if (yanit.status === 401 || yanit.status === 403) {
+    console.error("[nilvera] yetki hatası", yanit.status);
+    return { durum: "servis-hatasi", hata: "Entegratör servisi sorguyu reddetti (API anahtarı ya da yetki sorunu)." };
+  } else if (!yanit.ok) {
+    console.error("[nilvera] beklenmeyen yanıt", yanit.status);
+    return { durum: "servis-hatasi", hata: `Entegratör servisi hata döndürdü (HTTP ${yanit.status}).` };
+  } else {
+    let veri: unknown;
+    try {
+      veri = await yanit.json();
+    } catch {
+      return { durum: "servis-hatasi", hata: "Entegratör servisinden okunamayan bir yanıt geldi." };
+    }
+    const kayitlar = (Array.isArray(veri) ? veri : []) as NilveraKayit[];
+    if (kayitlar.length === 0) {
+      sonuc = { durum: "yok", listeTarihi: null };
+    } else {
+      const tur = (k: NilveraKayit) => (k.DocumentType ?? "Invoice").toLowerCase();
+      const etiket = (k: NilveraKayit) => (k.Name ?? "").trim();
+      const gbMi = (k: NilveraKayit) => /gb|gonderici|gönderici|sender/i.test(`${k.Type ?? ""} ${etiket(k)}`);
+      const tarihler = kayitlar.map((k) => k.FirstCreatedTime ?? k.CreationTime ?? "").filter(Boolean).sort();
+      const benzersiz = (dizi: string[]) => [...new Set(dizi.filter(Boolean))];
+      // e-Fatura etiketleri önce gelsin (cari kartına ilk PK etiketi kaydedilir)
+      kayitlar.sort((x, y) => Number(!tur(x).includes("invoice")) - Number(!tur(y).includes("invoice")));
+      sonuc = {
+        durum: "bulundu",
+        listeTarihi: null,
+        kayit: {
+          kimlik,
+          unvan: (kayitlar.find((k) => k.Title)?.Title ?? "").trim(),
+          tur: "",
+          ilkKayit: (tarihler[0] ?? "").slice(0, 10),
+          eFatura: kayitlar.some((k) => tur(k).includes("invoice")),
+          eIrsaliye: kayitlar.some((k) => tur(k).includes("despatch")),
+          pkEtiketleri: benzersiz(kayitlar.filter((k) => !gbMi(k)).map(etiket)),
+          gbEtiketleri: benzersiz(kayitlar.filter(gbMi).map(etiket)),
+        },
+      };
+    }
+  }
+  if (onbellek.size > 20_000) onbellek.clear();
+  onbellek.set(kimlik, { zaman: Date.now(), sonuc });
+  return sonuc;
+}
+
+/** Nilvera ayarlıysa canlı entegratör sorgusu, değilse sunucudaki GİB listesi. */
+export async function mukellefAra(kimlik: string): Promise<MukellefAramaSonucu> {
+  if (nilveraAyarliMi()) return nilveraIleAra(kimlik);
+  return gibListesindeAra(kimlik);
+}

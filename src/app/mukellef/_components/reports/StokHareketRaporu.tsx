@@ -3,6 +3,7 @@
 import { genericModuleRowsDemo } from "@/lib/mock-data";
 import { useDemoIcerik } from "@/lib/mukellef-store";
 import { ReportTable } from "./reportUtils";
+import { StokHareketRaporuGercek } from "./GercekRaporlar";
 
 const COLUMNS = [
   { key: "Tarih", label: "Tarih" },
@@ -13,7 +14,7 @@ const COLUMNS = [
   { key: "Belge No", label: "Belge No" },
 ];
 
-export function StokHareketRaporu() {
+function StokHareketRaporuDemo() {
   const demo = useDemoIcerik();
   const rows = genericModuleRowsDemo(demo, "rapor-stok-hareket", ["Tarih", "Ürün Adı", "Miktar", "Belge No"], 36).map((r, i) => ({
     ...r,
@@ -22,4 +23,10 @@ export function StokHareketRaporu() {
   }));
 
   return <ReportTable columns={COLUMNS} rows={rows} fileBaseName="stok-hareket-raporu" />;
+}
+
+/** Yönetici önizlemesinde örnek rapor, gerçek hesaplarda yalnızca girilen kayıtlardan hesaplanan rapor. */
+export function StokHareketRaporu() {
+  const demo = useDemoIcerik();
+  return demo ? <StokHareketRaporuDemo /> : <StokHareketRaporuGercek />;
 }

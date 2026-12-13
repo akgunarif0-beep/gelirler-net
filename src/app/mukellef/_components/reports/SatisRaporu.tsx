@@ -4,6 +4,7 @@ import { DonutChart, StatTile } from "@/components/ui/Charts";
 import { genericModuleRowsDemo } from "@/lib/mock-data";
 import { useDemoIcerik } from "@/lib/mukellef-store";
 import { ReportTable } from "./reportUtils";
+import { SatisRaporuGercek } from "./GercekRaporlar";
 
 const COLUMNS = [
   { key: "Fatura No", label: "Fatura No" },
@@ -36,7 +37,7 @@ const MUSTERI_DATA = [
 
 const KATEGORI_ROTATION = ["Hizmet Satışları", "Ürün Satışları", "Danışmanlık", "Diğer"];
 
-export function SatisRaporu() {
+function SatisRaporuDemo() {
   const demo = useDemoIcerik();
   const rows = genericModuleRowsDemo(demo, "rapor-satis", ["Fatura No", "Müşteri", "Tarih", "Tutar", "Durum"], 28).map((r, i) => ({
     ...r,
@@ -64,4 +65,10 @@ export function SatisRaporu() {
       <ReportTable columns={COLUMNS} rows={rows} fileBaseName="satis-raporu" />
     </div>
   );
+}
+
+/** Yönetici önizlemesinde örnek rapor, gerçek hesaplarda yalnızca girilen kayıtlardan hesaplanan rapor. */
+export function SatisRaporu() {
+  const demo = useDemoIcerik();
+  return demo ? <SatisRaporuDemo /> : <SatisRaporuGercek />;
 }

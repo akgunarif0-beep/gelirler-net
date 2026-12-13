@@ -1,47 +1,40 @@
-"use client";
-
+import Link from "next/link";
 import { Check, Sparkles } from "lucide-react";
 import { PageHeading, Card, SectionLabel } from "@/components/ui/Card";
-import { useMukellefStore } from "@/lib/mukellef-store";
+import type { PlanPricing } from "@/lib/mock-data";
+import { PLAN_ACIKLAMALARI, PLAN_OZELLIKLERI } from "@/lib/plan-ozellikleri";
+import { TRIAL_DAYS } from "@/lib/lisans";
 import { cn } from "@/lib/utils";
 
-const PLANS = [
-  {
-    name: "Başlangıç",
-    price: "₺1.490",
-    desc: "Tek şubeli küçük işletmeler için",
-    features: ["3 kullanıcı", "500 e-Fatura/ay", "Temel raporlar", "E-posta destek"],
-    current: false,
-  },
-  {
-    name: "Profesyonel",
-    price: "₺3.290",
-    desc: "Büyüyen işletmeler için",
-    features: [
-      "10 kullanıcı",
-      "2.500 e-Fatura/ay",
-      "Gelişmiş raporlar & analiz",
-      "Öncelikli destek",
-      "Çoklu depo yönetimi",
-    ],
-    current: true,
-  },
-  {
-    name: "Kurumsal",
-    price: "Özel Fiyatlandırma",
-    desc: "Çok şubeli işletmeler ve gruplar için",
-    features: [
-      "Sınırsız kullanıcı",
-      "Sınırsız e-Fatura",
-      "Özel entegrasyonlar",
-      "Atanmış hesap yöneticisi",
-    ],
-    current: false,
-  },
-];
+const tl = (n: number) => `₺${n.toLocaleString("tr-TR", { maximumFractionDigits: 2 })}`;
+const tarih = (iso: string | null) => {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+};
 
-export function PaketlerSection() {
-  const store = useMukellefStore();
+/**
+ * Mükellef paneli > Paketler. Fiyatlar, Kurucu Paneli'nde yayımlanan
+ * (plan_pricing tablosu) fiyatlardır; aktif plan ve süre kullanıcının
+ * lisans kaydından gelir.
+ */
+export function PaketlerSection({
+  fiyatlar,
+  aktifPlan,
+  lisansBitis,
+  denemeBaslangic,
+}: {
+  fiyatlar: PlanPricing[];
+  aktifPlan: string | null;
+  lisansBitis: string | null;
+  denemeBaslangic: string | null;
+}) {
+  const simdi = new Date();
+  const lisansli = lisansBitis ? new Date(lisansBitis) > simdi : false;
+  const denemeBitis = denemeBaslangic
+    ? new Date(new Date(denemeBaslangic).getTime() + TRIAL_DAYS * 86_400_000).toISOString()
+    : null;
+  const mevcut = lisansli ? aktifPlan : null;
 
   return (
     <div className="flex flex-col gap-5">
@@ -54,74 +47,85 @@ export function PaketlerSection() {
           </div>
           <div>
             <span className="block text-sm font-bold text-foreground">
-              Aktif Paket: Profesyonel
+              {lisansli ? `Aktif Paket: ${aktifPlan ?? "Lisanslı"}` : "Deneme Sürümü"}
             </span>
-            <span className="text-xs text-muted-text">Yenileme tarihi: 15 Ekim 2026</span>
+            <span className="text-xs text-muted-text">
+              {lisansli
+                ? `Lisans bitiş tarihi: ${tarih(lisansBitis)}`
+                : denemeBitis
+                  ? `Deneme süresi ${tarih(denemeBitis)} tarihinde ${new Date(denemeBitis) > simdi ? "sona erecek" : "sona erdi"}`
+                  : `${TRIAL_DAYS} günlük deneme`}
+            </span>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => store?.pushToast("Fatura geçmişiniz e-posta adresinize gönderildi.", "info")}
-          className="w-fit rounded-lg border border-border px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:border-primary hover:text-primary"
+        <Link
+          href="/lisans-satin-al"
+          className="w-fit rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#1B3696]"
         >
-          Fatura Geçmişi
-        </button>
+          {lisansli ? "Lisansı Uzat" : "Lisans Satın Al"}
+        </Link>
       </Card>
 
       <SectionLabel>PLANLAR</SectionLabel>
       <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-        {PLANS.map((plan) => (
-          <div
-            key={plan.name}
-            className={cn(
-              "flex flex-col gap-4 rounded-2xl border bg-card p-6",
-              plan.current ? "border-2 border-primary shadow-[0_20px_44px_-24px_rgba(30,64,175,0.4)]" : "border-border",
-            )}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-base font-bold text-foreground">{plan.name}</span>
-              {plan.current ? (
-                <span className="rounded-full bg-primary px-2.5 py-1 text-[11px] font-bold text-white">
-                  Mevcut Plan
-                </span>
-              ) : null}
-            </div>
-            <span className="text-xs text-muted-text">{plan.desc}</span>
-            <div>
-              <span className="text-[28px] font-bold text-foreground">{plan.price}</span>
-              {plan.price !== "Özel Fiyatlandırma" ? (
-                <span className="text-sm font-medium text-muted-text"> / ay</span>
-              ) : null}
-            </div>
-            <button
-              type="button"
-              disabled={plan.current}
-              onClick={() =>
-                store?.pushToast(
-                  `${plan.name} planına geçiş talebiniz alındı, ekibimiz sizinle iletişime geçecek.`,
-                  "success",
-                )
-              }
+        {(["Başlangıç", "Profesyonel", "Kurumsal"] as const).map((ad) => {
+          const f = fiyatlar.find((p) => p.plan === ad);
+          const ozel = !f || f.custom || !f.monthly;
+          const secili = mevcut === ad;
+          return (
+            <div
+              key={ad}
               className={cn(
-                "rounded-lg py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-                plan.current
-                  ? "border border-border text-muted-text"
-                  : "bg-primary text-white hover:bg-[#1B3696]",
+                "flex flex-col gap-4 rounded-2xl border bg-card p-6",
+                secili ? "border-2 border-primary shadow-[0_20px_44px_-24px_rgba(30,64,175,0.4)]" : "border-border",
               )}
             >
-              {plan.current ? "Kullanımda" : "Bu Plana Geç"}
-            </button>
-            <div className="h-px bg-border" />
-            <ul className="flex flex-col gap-2.5">
-              {plan.features.map((f) => (
-                <li key={f} className="flex items-center gap-2 text-sm text-foreground">
-                  <Check size={14} className="shrink-0 text-success" />
-                  {f}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+              <div className="flex items-center justify-between">
+                <span className="text-base font-bold text-foreground">{ad}</span>
+                {secili ? (
+                  <span className="rounded-full bg-primary px-2.5 py-1 text-[11px] font-bold text-white">Mevcut Plan</span>
+                ) : null}
+              </div>
+              <span className="text-xs text-muted-text">{PLAN_ACIKLAMALARI[ad]}</span>
+              <div>
+                {ozel ? (
+                  <span className="text-[24px] font-bold text-foreground">Özel Fiyatlandırma</span>
+                ) : (
+                  <>
+                    <span className="text-[28px] font-bold text-foreground">{tl(f.monthly)}</span>
+                    <span className="text-sm font-medium text-muted-text"> / ay</span>
+                    {f.yearlyMonthly ? (
+                      <span className="block text-xs text-muted-text">
+                        Yıllık ödemede aylık {tl(f.yearlyMonthly)} (yıllık {tl(f.yearlyMonthly * 12)})
+                      </span>
+                    ) : null}
+                  </>
+                )}
+              </div>
+              {secili ? (
+                <span className="rounded-lg border border-border py-2.5 text-center text-sm font-semibold text-muted-text">
+                  Kullanımda
+                </span>
+              ) : (
+                <Link
+                  href={ozel ? "/iletisim" : "/lisans-satin-al"}
+                  className="rounded-lg bg-primary py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-[#1B3696]"
+                >
+                  {ozel ? "Bize Ulaşın" : "Bu Plana Geç"}
+                </Link>
+              )}
+              <div className="h-px bg-border" />
+              <ul className="flex flex-col gap-2.5">
+                {PLAN_OZELLIKLERI[ad].map((o) => (
+                  <li key={o} className="flex items-start gap-2 text-sm text-foreground">
+                    <Check size={14} className="mt-0.5 shrink-0 text-success" />
+                    {o}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

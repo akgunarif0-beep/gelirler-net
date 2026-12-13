@@ -1,7 +1,7 @@
 "use server";
 
 import { getSession } from "@/lib/auth";
-import { gibListesindeAra } from "@/lib/gib-mukellef";
+import { mukellefAra } from "@/lib/gib-mukellef";
 import { numaraTipiVeGecerliligi, type GibSorguSonucu } from "@/lib/gib-numara";
 
 /** Listenin toplu olarak çekilmesini önlemek için kullanıcı başına dakikalık sınır */
@@ -43,16 +43,17 @@ export async function gibMukellefSorgulaAction(numaraHam: string): Promise<GibSo
     return { ok: false, hata: "Çok fazla sorgu yapıldı. Lütfen bir dakika sonra tekrar deneyin." };
   }
 
-  let sonuc: Awaited<ReturnType<typeof gibListesindeAra>>;
+  let sonuc: Awaited<ReturnType<typeof mukellefAra>>;
   try {
-    sonuc = await gibListesindeAra(temiz);
+    sonuc = await mukellefAra(temiz);
   } catch {
-    return { ok: false, hata: "GİB listesi okunamadı. Lütfen daha sonra tekrar deneyin." };
+    return { ok: false, hata: "Mükellef sorgusu yapılamadı. Lütfen daha sonra tekrar deneyin." };
   }
+  if (sonuc.durum === "servis-hatasi") return { ok: false, hata: sonuc.hata };
   if (sonuc.durum === "liste-yok") {
     return {
       ok: false,
-      hata: "GİB mükellef listesi sunucuda henüz hazır değil. Bilgileri şimdilik elle girebilirsiniz.",
+      hata: "GİB mükellef sorgusu henüz etkin değil (entegratör bağlantısı kurulmadı). Bilgileri şimdilik elle girebilirsiniz.",
     };
   }
 

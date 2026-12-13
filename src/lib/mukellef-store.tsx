@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { panelVerisiKaydet } from "@/app/actions/panel-veri";
+import { islemKaydet, kayitEtiketi, modulAdi } from "@/lib/islem-gunlugu";
 import { CheckCircle2, Info, X, XCircle } from "lucide-react";
 import { mukellefDestekTicketleriInitial as initialDestekTicketleri, mukellefler as demoCariler } from "@/lib/mock-data";
 import { DOCUMENT_MODULES, buildDocRows } from "@/lib/document-modules";
@@ -22,6 +23,10 @@ const bosIse = (v: string | undefined) => (v && v !== "—" ? v : "");
 
 /** Cari Listesi'nin tutulduğu extraRows anahtarı (bkz. cari/CariEkle.tsx). */
 export const CARI_STORE_KEY = "musteri-tedarikci/cari-listesi";
+
+/** Demo değil başvuru verisi olan listeler (ör. GİB birim setleri): gerçek
+ * hesaplarda da hazır (seed) değerleriyle başlar. */
+const REFERANS_LISTELERI = new Set(["stok/birimler"]);
 
 /** Formlardaki "cari seç" listeleri için (Teklif, Sipariş, Gider, Hatırlatıcı...) */
 export interface CariSecenek {
@@ -491,8 +496,12 @@ const DEFAULT_FIRMA_BILGILERI: FirmaBilgileriData = {
 export interface DovizKuru {
   id: string;
   birim: string;
+  /** Faturalarda varsayılan olarak kullanılan kur (TCMB'de döviz alış), 1 birim için */
   kur: string;
   tarih: string;
+  /** TCMB döviz satış kuru (1 birim için), TCMB'den geldiyse */
+  satis?: string;
+  kaynak?: "TCMB" | "Manuel";
 }
 
 export interface GenelAyarlarData {
@@ -1069,6 +1078,7 @@ export function MukellefStoreProvider({
         const existing = prev[moduleKey] ?? (demo && mod ? buildDocRows(mod.key, mod.listColumns) : []);
         return { ...prev, [moduleKey]: [row, ...existing] };
       });
+      if (!demo) islemKaydet({ modul: modulAdi(moduleKey), islem: "Kayıt Oluşturuldu", islemId: row.__rowId, aciklama: kayitEtiketi(row) });
     },
     [demo],
   );
@@ -1081,8 +1091,12 @@ export function MukellefStoreProvider({
         return { ...prev, [moduleKey]: existing.filter((r) => r.__rowId !== rowId) };
       });
       pushToast("Kayıt silindi.", "info");
+      if (!demo) {
+        const eski = documentRows[moduleKey]?.find((r) => r.__rowId === rowId);
+        islemKaydet({ modul: modulAdi(moduleKey), islem: "Kayıt Silindi", islemId: rowId, aciklama: kayitEtiketi(eski) });
+      }
     },
-    [pushToast, demo],
+    [pushToast, demo, documentRows],
   );
 
   const updateDocumentRow = useCallback<MukellefStoreValue["updateDocumentRow"]>(
@@ -1092,21 +1106,31 @@ export function MukellefStoreProvider({
         const existing = prev[moduleKey] ?? (demo && mod ? buildDocRows(mod.key, mod.listColumns) : []);
         return { ...prev, [moduleKey]: existing.map((r) => (r.__rowId === rowId ? { ...r, ...patch } : r)) };
       });
+      if (!demo) {
+        const eski = documentRows[moduleKey]?.find((r) => r.__rowId === rowId);
+        islemKaydet({
+          modul: modulAdi(moduleKey),
+          islem: "Kayıt Güncellendi",
+          islemId: rowId,
+          aciklama: kayitEtiketi({ ...eski, ...patch }),
+        });
+      }
     },
-    [demo],
+    [demo, documentRows],
   );
 
   const getExtraRows = useCallback<MukellefStoreValue["getExtraRows"]>(
-    (key, seedRows) => extraRows[key] ?? (demo ? seedRows : []),
+    (key, seedRows) => extraRows[key] ?? (demo || REFERANS_LISTELERI.has(key) ? seedRows : []),
     [extraRows, demo],
   );
 
   const addExtraRow = useCallback<MukellefStoreValue["addExtraRow"]>(
     (key, row, seedRows) => {
       setExtraRows((prev) => {
-        const existing = prev[key] ?? (demo ? seedRows : []);
+        const existing = prev[key] ?? (demo || REFERANS_LISTELERI.has(key) ? seedRows : []);
         return { ...prev, [key]: [row, ...existing] };
       });
+      if (!demo) islemKaydet({ modul: modulAdi(key), islem: "Kayıt Oluşturuldu", islemId: row.__rowId, aciklama: kayitEtiketi(row) });
     },
     [demo],
   );
@@ -1114,25 +1138,33 @@ export function MukellefStoreProvider({
   const deleteExtraRow = useCallback<MukellefStoreValue["deleteExtraRow"]>(
     (key, rowId, seedRows) => {
       setExtraRows((prev) => {
-        const existing = prev[key] ?? (demo ? seedRows : []);
+        const existing = prev[key] ?? (demo || REFERANS_LISTELERI.has(key) ? seedRows : []);
         return { ...prev, [key]: existing.filter((r) => r.__rowId !== rowId) };
       });
       pushToast("Kayıt silindi.", "info");
+      if (!demo) {
+        const eski = extraRows[key]?.find((r) => r.__rowId === rowId);
+        islemKaydet({ modul: modulAdi(key), islem: "Kayıt Silindi", islemId: rowId, aciklama: kayitEtiketi(eski) });
+      }
     },
-    [pushToast, demo],
+    [pushToast, demo, extraRows],
   );
 
   const updateExtraRow = useCallback<MukellefStoreValue["updateExtraRow"]>(
     (key, rowId, patch, seedRows) => {
       setExtraRows((prev) => {
-        const existing = prev[key] ?? (demo ? seedRows : []);
+        const existing = prev[key] ?? (demo || REFERANS_LISTELERI.has(key) ? seedRows : []);
         return {
           ...prev,
           [key]: existing.map((r) => (r.__rowId === rowId ? { ...r, ...patch } : r)),
         };
       });
+      if (!demo) {
+        const eski = extraRows[key]?.find((r) => r.__rowId === rowId);
+        islemKaydet({ modul: modulAdi(key), islem: "Kayıt Güncellendi", islemId: rowId, aciklama: kayitEtiketi({ ...eski, ...patch }) });
+      }
     },
-    [demo],
+    [demo, extraRows],
   );
 
   const getKontorBalance = useCallback<MukellefStoreValue["getKontorBalance"]>(
@@ -1246,9 +1278,22 @@ export function MukellefStoreProvider({
     setFirmaBilgileriState((prev) => ({ ...prev, ...patch }));
   }, []);
 
-  const setGenelAyarlar = useCallback<MukellefStoreValue["setGenelAyarlar"]>((patch) => {
-    setGenelAyarlarState((prev) => ({ ...prev, ...patch }));
-  }, []);
+  const setGenelAyarlar = useCallback<MukellefStoreValue["setGenelAyarlar"]>(
+    (patch) => {
+      setGenelAyarlarState((prev) => ({ ...prev, ...patch }));
+      if (demo) return;
+      const alanlar = Object.keys(patch);
+      // Arka planda yapılan otomatik kur güncellemesi kullanıcı işlemi değildir.
+      if (alanlar.length === 1 && alanlar[0] === "kurlar") return;
+      islemKaydet({
+        modul: "Ayarlar",
+        islem: "Ayarlar Güncellendi",
+        islemId: "genel-ayarlar",
+        aciklama: alanlar.length > 6 ? "Genel ayarlar kaydedildi" : `Değişen: ${alanlar.join(", ")}`,
+      });
+    },
+    [demo],
+  );
 
   const toggleActivatedModule = useCallback<MukellefStoreValue["toggleActivatedModule"]>((productId) => {
     setActivatedModules((prev) => ({ ...prev, [productId]: !prev[productId] }));

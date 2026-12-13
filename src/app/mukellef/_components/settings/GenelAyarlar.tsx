@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { Check, Plus, Trash2, UploadCloud } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, Loader2, Plus, RefreshCw, Trash2, UploadCloud } from "lucide-react";
+import { tcmbKurlariniGetir } from "@/app/actions/doviz-kuru";
+import { tcmbKurlariniBirlestir } from "@/lib/doviz-kuru-yardimci";
 import { Card } from "@/components/ui/Card";
 import { Toggle } from "@/components/ui/Toggle";
 import { useMukellefStore, type DovizKuru } from "@/lib/mukellef-store";
@@ -147,6 +149,45 @@ export function GenelAyarlar() {
   const [yeniBirim, setYeniBirim] = useState("USD");
   const [yeniKur, setYeniKur] = useState("");
   const [otoKurGuncelle, setOtoKurGuncelle] = useState(kayitli?.otoKurGuncelle ?? true);
+  const [kurDurum, setKurDurum] = useState<{ yukleniyor: boolean; mesaj: string; hata: boolean; kodlar: string[] }>({
+    yukleniyor: false,
+    mesaj: "",
+    hata: false,
+    kodlar: [],
+  });
+
+  /** TCMB'den kurları çekip listeyi günceller ve hemen kaydeder (form "kaydet" beklemez). */
+  const tcmbGuncelle = useCallback(
+    async (sessiz = false) => {
+      setKurDurum((d) => ({ ...d, yukleniyor: true, mesaj: "", hata: false }));
+      const sonuc = await tcmbKurlariniGetir();
+      if (!sonuc.ok) {
+        setKurDurum((d) => ({ ...d, yukleniyor: false, mesaj: sonuc.hata, hata: true }));
+        if (!sessiz) store?.pushToast(sonuc.hata, "destructive");
+        return;
+      }
+      const { bulten } = sonuc;
+      const yeni = tcmbKurlariniBirlestir(kurlar, bulten);
+      setKurlar(yeni);
+      store?.setGenelAyarlar({ kurlar: yeni });
+      setKurDurum({
+        yukleniyor: false,
+        hata: false,
+        mesaj: `TCMB ${bulten.tarih} tarihli bülten (No ${bulten.bultenNo}) — faturalarda döviz alış kuru kullanılır.`,
+        kodlar: bulten.kurlar.map((k) => k.kod),
+      });
+      if (!sessiz) store?.pushToast("Kurlar TCMB'den güncellendi.", "success");
+    },
+    [store, kurlar],
+  );
+  const otoCalisti = useRef(false);
+  useEffect(() => {
+    if (!otoKurGuncelle || otoCalisti.current) return;
+    otoCalisti.current = true;
+    // Sayfa açılınca bir kez TCMB'den güncelle (sunucu sonucu 30 dk önbellekte tutar).
+    const t = setTimeout(() => void tcmbGuncelle(true), 0);
+    return () => clearTimeout(t);
+  }, [otoKurGuncelle, tcmbGuncelle]);
 
   const [destekAktif, setDestekAktif] = useState(kayitli?.destekAktif ?? true);
   const [widgetRenk, setWidgetRenk] = useState(kayitli?.widgetRenk ?? WIDGET_COLORS[0]);
@@ -208,8 +249,14 @@ export function GenelAyarlar() {
   const addKur = () => {
     if (!yeniKur.trim()) return;
     setKurlar((prev) => [
-      { id: `k-${Date.now()}`, birim: yeniBirim, kur: yeniKur.trim(), tarih: "22.09.2026" },
-      ...prev,
+      {
+        id: `k-${Date.now()}`,
+        birim: yeniBirim,
+        kur: yeniKur.trim(),
+        tarih: new Date().toLocaleDateString("tr-TR"),
+        kaynak: "Manuel",
+      },
+      ...prev.filter((k) => k.birim !== yeniBirim),
     ]);
     setYeniKur("");
     setDirty(true);
@@ -350,15 +397,42 @@ export function GenelAyarlar() {
         <ToggleRow label="Son Kullanma Tarihi Takibi" checked={sktTakibi} onChange={() => touch(setSktTakibi)(!sktTakibi)} />
       </Section>
 
-      <Section title="Döviz Kuru Ayarları" description="Manuel kur ekleyin veya otomatik güncellemeyi açın.">
+      <Section
+        title="Döviz Kuru Ayarları"
+        description="Kurlar TCMB'nin günlük gösterge kurlarından otomatik alınır; isterseniz manuel kur da girebilirsiniz."
+      >
         <ToggleRow
           label="Kurları TCMB'den Otomatik Güncelle"
           checked={otoKurGuncelle}
-          onChange={() => touch(setOtoKurGuncelle)(!otoKurGuncelle)}
+          onChange={() => {
+            const yeni = !otoKurGuncelle;
+            touch(setOtoKurGuncelle)(yeni);
+            store?.setGenelAyarlar({ otoKurGuncelle: yeni });
+            if (yeni) void tcmbGuncelle();
+          }}
         />
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void tcmbGuncelle()}
+            disabled={kurDurum.yukleniyor}
+            className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground/80 transition-colors hover:border-primary hover:text-primary disabled:opacity-60"
+          >
+            {kurDurum.yukleniyor ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
+            TCMB&apos;den Şimdi Güncelle
+          </button>
+          {kurDurum.mesaj ? (
+            <span className={`text-xs ${kurDurum.hata ? "text-destructive-text" : "text-muted-text"}`}>{kurDurum.mesaj}</span>
+          ) : null}
+        </div>
         <div className="flex flex-wrap items-end gap-2">
           <div className="w-28">
-            <SelectField label="Para Birimi" value={yeniBirim} onChange={setYeniBirim} options={["USD", "EUR", "GBP", "CHF"]} />
+            <SelectField
+              label="Para Birimi"
+              value={yeniBirim}
+              onChange={setYeniBirim}
+              options={kurDurum.kodlar.length ? kurDurum.kodlar : ["USD", "EUR", "GBP", "CHF", "JPY", "SAR", "RUB", "CNY"]}
+            />
           </div>
           <div className="w-32">
             <TextField label="Kur" value={yeniKur} onChange={setYeniKur} />
@@ -377,7 +451,9 @@ export function GenelAyarlar() {
             <thead>
               <tr className="bg-muted-bg text-left text-xs font-semibold text-muted-text">
                 <th className="px-3 py-2">Birim</th>
-                <th className="px-3 py-2">Kur</th>
+                <th className="px-3 py-2">Döviz Alış</th>
+                <th className="px-3 py-2">Döviz Satış</th>
+                <th className="px-3 py-2">Kaynak</th>
                 <th className="px-3 py-2">Güncelleme Tarihi</th>
                 <th className="px-3 py-2 text-right">İşlem</th>
               </tr>
@@ -387,6 +463,8 @@ export function GenelAyarlar() {
                 <tr key={k.id} className="border-t border-border">
                   <td className="px-3 py-2 font-medium text-foreground">{k.birim}</td>
                   <td className="px-3 py-2">{k.kur}</td>
+                  <td className="px-3 py-2">{k.satis ?? "—"}</td>
+                  <td className="px-3 py-2 text-xs text-muted-text">{k.kaynak ?? "Manuel"}</td>
                   <td className="px-3 py-2 text-muted-text">{k.tarih}</td>
                   <td className="px-3 py-2 text-right">
                     <button

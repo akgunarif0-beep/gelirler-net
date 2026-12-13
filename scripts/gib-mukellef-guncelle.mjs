@@ -53,14 +53,39 @@ const log = (...a) => console.log(new Date().toISOString().replace("T", " ").sli
 /* İndirme                                                              */
 /* ------------------------------------------------------------------ */
 
+function hataAyrinti(e) {
+  const c = e?.cause;
+  const parca = [e?.message];
+  if (c) parca.push(`neden: ${c.code ?? ""} ${c.message ?? c}`.trim());
+  return parca.filter(Boolean).join(" | ");
+}
+
+function curlIleIndir(url, hedef) {
+  return new Promise((resolve, reject) => {
+    const p = spawn(
+      "curl",
+      ["-fsSL", "--retry", "3", "--retry-delay", "5", "--max-time", "1800", "-A", "gelirler.net mukellef-listesi/1.0", "-o", hedef, url],
+      { stdio: ["ignore", "inherit", "inherit"] },
+    );
+    p.on("error", reject);
+    p.on("close", (c) => (c === 0 ? resolve() : reject(new Error(`curl hata kodu ${c}`))));
+  });
+}
+
 async function indir(url, hedef) {
   log("İndiriliyor:", url);
-  const yanit = await fetch(url, {
-    headers: { "User-Agent": "gelirler.net mukellef-listesi/1.0" },
-    signal: AbortSignal.timeout(30 * 60 * 1000),
-  });
-  if (!yanit.ok || !yanit.body) throw new Error(`İndirme başarısız: HTTP ${yanit.status} ${url}`);
-  await pipeline(Readable.fromWeb(yanit.body), createWriteStream(hedef));
+  try {
+    const yanit = await fetch(url, {
+      headers: { "User-Agent": "gelirler.net mukellef-listesi/1.0" },
+      signal: AbortSignal.timeout(30 * 60 * 1000),
+    });
+    if (!yanit.ok || !yanit.body) throw new Error(`HTTP ${yanit.status}`);
+    await pipeline(Readable.fromWeb(yanit.body), createWriteStream(hedef));
+  } catch (e) {
+    // Node'un kendi sertifika deposu / ağ ayarı sorun çıkarırsa sistemdeki curl ile dene.
+    log(`Node ile indirilemedi (${hataAyrinti(e)}); curl ile deneniyor...`);
+    await curlIleIndir(url, hedef);
+  }
   const { size } = await stat(hedef);
   log(`İndirildi: ${(size / 1024 / 1024).toFixed(1)} MB`);
 }
@@ -382,7 +407,7 @@ async function main() {
 }
 
 main().catch(async (e) => {
-  console.error("HATA:", e instanceof Error ? e.message : e);
+  console.error("HATA:", hataAyrinti(e));
   await rm(GECICI, { recursive: true, force: true }).catch(() => {});
   process.exitCode = 1;
 });

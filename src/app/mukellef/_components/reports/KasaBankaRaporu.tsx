@@ -4,6 +4,7 @@ import { StatTile } from "@/components/ui/Charts";
 import { genericModuleRowsDemo } from "@/lib/mock-data";
 import { useDemoIcerik } from "@/lib/mukellef-store";
 import { ReportTable } from "./reportUtils";
+import { KasaBankaRaporuGercek } from "./GercekRaporlar";
 
 const COLUMNS = [
   { key: "Tarih", label: "Tarih" },
@@ -14,7 +15,7 @@ const COLUMNS = [
   { key: "Bakiye", label: "Bakiye" },
 ];
 
-export function KasaBankaRaporu() {
+function KasaBankaRaporuDemo() {
   const demo = useDemoIcerik();
   const rows = genericModuleRowsDemo(demo, "rapor-kasa-banka", ["Tarih", "Hesap", "Tutar"], 32).map((r, i) => ({
     Tarih: r.Tarih,
@@ -35,4 +36,10 @@ export function KasaBankaRaporu() {
       <ReportTable columns={COLUMNS} rows={rows} fileBaseName="kasa-banka-raporu" />
     </div>
   );
+}
+
+/** Yönetici önizlemesinde örnek rapor, gerçek hesaplarda yalnızca girilen kayıtlardan hesaplanan rapor. */
+export function KasaBankaRaporu() {
+  const demo = useDemoIcerik();
+  return demo ? <KasaBankaRaporuDemo /> : <KasaBankaRaporuGercek />;
 }

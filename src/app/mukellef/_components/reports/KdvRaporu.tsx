@@ -4,6 +4,7 @@ import { useState } from "react";
 import { genericModuleRowsDemo } from "@/lib/mock-data";
 import { useDemoIcerik } from "@/lib/mukellef-store";
 import { ReportTable } from "./reportUtils";
+import { KdvRaporuGercek } from "./GercekRaporlar";
 
 const COLUMNS = [
   { key: "Dönem", label: "Dönem" },
@@ -14,7 +15,7 @@ const COLUMNS = [
   { key: "İndirilecek KDV", label: "İndirilecek KDV" },
 ];
 
-export function KdvRaporu() {
+function KdvRaporuDemo() {
   const demo = useDemoIcerik();
   const [showAll, setShowAll] = useState(false);
   const all = genericModuleRowsDemo(demo, "rapor-kdv", ["Dönem", "Matrah"], 24).map((r, i) => {
@@ -46,4 +47,10 @@ export function KdvRaporu() {
       ) : null}
     </div>
   );
+}
+
+/** Yönetici önizlemesinde örnek rapor, gerçek hesaplarda yalnızca girilen kayıtlardan hesaplanan rapor. */
+export function KdvRaporu() {
+  const demo = useDemoIcerik();
+  return demo ? <KdvRaporuDemo /> : <KdvRaporuGercek />;
 }

@@ -6,6 +6,7 @@ import { StatTile } from "@/components/ui/Charts";
 import { mukellefler } from "@/lib/mock-data";
 import { useDemoIcerik } from "@/lib/mukellef-store";
 import { seededRandom } from "./reportUtils";
+import { CariYaslandirmaRaporuGercek } from "./GercekRaporlar";
 
 interface BorcluCari {
   id: string;
@@ -34,7 +35,7 @@ function fmt(n: number) {
   return `₺${n.toLocaleString("tr-TR")}`;
 }
 
-export function CariYaslandirmaRaporu() {
+function CariYaslandirmaRaporuDemo() {
   const demo = useDemoIcerik();
   const [borclular] = useState<BorcluCari[]>(() => buildBorclular(demo));
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -126,4 +127,10 @@ export function CariYaslandirmaRaporu() {
       </div>
     </div>
   );
+}
+
+/** Yönetici önizlemesinde örnek rapor, gerçek hesaplarda yalnızca girilen kayıtlardan hesaplanan rapor. */
+export function CariYaslandirmaRaporu() {
+  const demo = useDemoIcerik();
+  return demo ? <CariYaslandirmaRaporuDemo /> : <CariYaslandirmaRaporuGercek />;
 }

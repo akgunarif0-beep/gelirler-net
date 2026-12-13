@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { genericModuleRowsDemo } from "@/lib/mock-data";
 import { useDemoIcerik } from "@/lib/mukellef-store";
+import { ProjeRaporuGercek } from "./GercekRaporlar";
 
 interface Panel {
   key: string;
@@ -26,7 +27,7 @@ const PANELS: Panel[] = [
   { key: "personel", title: "Personel", columns: ["Personel", "Departman", "Bakiye"], toplamLabel: "Personel Sayısı", toplamValue: "14 kişi" },
 ];
 
-export function ProjeRaporu() {
+function ProjeRaporuDemo() {
   const demo = useDemoIcerik();
   const [detail, setDetail] = useState<Panel | null>(null);
 
@@ -113,4 +114,10 @@ export function ProjeRaporu() {
       ) : null}
     </div>
   );
+}
+
+/** Yönetici önizlemesinde örnek rapor, gerçek hesaplarda yalnızca girilen kayıtlardan hesaplanan rapor. */
+export function ProjeRaporu() {
+  const demo = useDemoIcerik();
+  return demo ? <ProjeRaporuDemo /> : <ProjeRaporuGercek />;
 }

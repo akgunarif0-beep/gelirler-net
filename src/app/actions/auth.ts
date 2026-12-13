@@ -1,6 +1,7 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { eskiSistemLoglariniTemizle, sistemLoguYaz } from "@/lib/sistem-log-store";
 import { redirect } from "next/navigation";
 import {
   KURUCU_IDENTITY_COOKIE,
@@ -117,6 +118,22 @@ export async function login(formData: FormData) {
   // (gerçek müşteri) girişinin yanlışlıkla Kurucu kimliğini devralmasını
   // engelle.
   store.delete(KURUCU_IDENTITY_COOKIE);
+  try {
+    const h = await headers();
+    await sistemLoguYaz(
+      {
+        email: kayit.email,
+        panel: kayit.rol,
+        kullaniciAdi: kayit.adSoyadUnvan,
+        kullaniciTipi: "Yönetici",
+        ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null,
+      },
+      [{ modul: "Oturum", islem: "Giriş Yapıldı", aciklama: h.get("user-agent")?.slice(0, 200) ?? undefined }],
+    );
+    if (Math.random() < 0.05) await eskiSistemLoglariniTemizle(kayit.email);
+  } catch {
+    // Günlük yazılamasa da giriş engellenmez.
+  }
   redirect(`/${kayit.rol}`);
 }
 
@@ -283,6 +300,20 @@ export async function loginAsKurucu(formData: FormData) {
 }
 
 export async function logout() {
+  try {
+    const store0 = await cookies();
+    const email = store0.get(USER_COOKIE)?.value;
+    const rol = store0.get(ROLE_COOKIE)?.value;
+    if (email && rol && !store0.get(KURUCU_IDENTITY_COOKIE) && (rol === "mukellef" || rol === "smmm")) {
+      const h = await headers();
+      await sistemLoguYaz(
+        { email, panel: rol, kullaniciTipi: "Yönetici", ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() || null },
+        [{ modul: "Oturum", islem: "Çıkış Yapıldı" }],
+      );
+    }
+  } catch {
+    // Günlük yazılamasa da çıkış engellenmez.
+  }
   if (isSupabaseConfigured) {
     const supabase = await createSupabaseServerClient();
     await supabase.auth.signOut();

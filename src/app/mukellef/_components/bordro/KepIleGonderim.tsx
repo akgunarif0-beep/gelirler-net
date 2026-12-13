@@ -19,6 +19,7 @@ type Asama = "idle" | "imzalaniyor" | "iletiliyor" | "tamam";
 
 export function KepIleGonderim() {
   const store = useMukellefStore();
+  const demo = store?.demo ?? true;
   // Bordro, Personel > Personel Listesi'ndeki kayıtlarla çalışır.
   const personelSeed = useMemo(() => seedBordroPersonelListesi(), []);
   const personel = store?.getExtraRows("personel-listesi", personelSeed) ?? personelSeed;
@@ -34,10 +35,10 @@ export function KepIleGonderim() {
       personel.map((p) => {
         const id = p.__rowId;
         const ad = p["Adı Soyadı"];
-        const kepKaydi = efektifKepKaydi(store?.bordroKepKayitlari?.[bordroKey(id, donem.key)], donem, id, ad);
+        const kepKaydi = efektifKepKaydi(store?.bordroKepKayitlari?.[bordroKey(id, donem.key)], donem, id, ad, demo);
         return { personelId: id, adSoyad: ad, kepKaydi };
       }),
-    [personel, donem, store?.bordroKepKayitlari],
+    [personel, donem, store?.bordroKepKayitlari, demo],
   );
 
   const gonderilmemis = kayitlar.filter((k) => k.kepKaydi.durum !== "Gönderildi");

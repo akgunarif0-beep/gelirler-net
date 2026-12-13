@@ -8,52 +8,25 @@ import { Modal } from "@/components/ui/Modal";
 import { Toggle } from "@/components/ui/Toggle";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "../tanimlar/shared";
+import { GIB_BIRIM_SETLERI, GIB_BIRIMLERI } from "@/lib/gib-birimler";
 
 export const BIRIMLER_STORE_KEY = "stok/birimler";
 
-export const BIRIM_SETI_OPTIONS = [
-  "Miktar Birim Seti",
-  "Ağırlık Birim Seti",
-  "Uzunluk Birim Seti",
-  "Hacim Birim Seti",
-  "Alan Birim Seti",
-];
+export const BIRIM_SETI_OPTIONS: string[] = [...GIB_BIRIM_SETLERI];
 
+/** GİB UBL-TR birim kodlarından oluşan hazır birim setleri (bkz. src/lib/gib-birimler.ts).
+ * Bu liste demo değil başvuru verisidir: her hesapta hazır gelir. */
 export function buildSeedBirimRows(): Record<string, string>[] {
-  const rows: {
-    seti: string;
-    ad: string;
-    kisaltma: string;
-    carpan1: string;
-    carpan2: string;
-    ana: string;
-    sira: string;
-  }[] = [
-    { seti: "Miktar Birim Seti", ad: "Adet", kisaltma: "Ad", carpan1: "1", carpan2: "1", ana: "Evet", sira: "1" },
-    { seti: "Miktar Birim Seti", ad: "Kutu", kisaltma: "Kt", carpan1: "12", carpan2: "1", ana: "Hayır", sira: "2" },
-    { seti: "Miktar Birim Seti", ad: "Koli", kisaltma: "Kl", carpan1: "24", carpan2: "1", ana: "Hayır", sira: "3" },
-    { seti: "Miktar Birim Seti", ad: "Düzine", kisaltma: "Dz", carpan1: "12", carpan2: "1", ana: "Hayır", sira: "4" },
-    { seti: "Ağırlık Birim Seti", ad: "Kilogram", kisaltma: "Kg", carpan1: "1", carpan2: "1", ana: "Evet", sira: "1" },
-    { seti: "Ağırlık Birim Seti", ad: "Gram", kisaltma: "Gr", carpan1: "0,001", carpan2: "1", ana: "Hayır", sira: "2" },
-    { seti: "Ağırlık Birim Seti", ad: "Ton", kisaltma: "Ton", carpan1: "1000", carpan2: "1", ana: "Hayır", sira: "3" },
-    { seti: "Uzunluk Birim Seti", ad: "Metre", kisaltma: "M", carpan1: "1", carpan2: "1", ana: "Evet", sira: "1" },
-    { seti: "Uzunluk Birim Seti", ad: "Santimetre", kisaltma: "Cm", carpan1: "0,01", carpan2: "1", ana: "Hayır", sira: "2" },
-    { seti: "Uzunluk Birim Seti", ad: "Kilometre", kisaltma: "Km", carpan1: "1000", carpan2: "1", ana: "Hayır", sira: "3" },
-    { seti: "Hacim Birim Seti", ad: "Litre", kisaltma: "Lt", carpan1: "1", carpan2: "1", ana: "Evet", sira: "1" },
-    { seti: "Hacim Birim Seti", ad: "Mililitre", kisaltma: "Ml", carpan1: "0,001", carpan2: "1", ana: "Hayır", sira: "2" },
-    { seti: "Hacim Birim Seti", ad: "Metreküp", kisaltma: "M³", carpan1: "1000", carpan2: "1", ana: "Hayır", sira: "3" },
-    { seti: "Alan Birim Seti", ad: "Metrekare", kisaltma: "M²", carpan1: "1", carpan2: "1", ana: "Evet", sira: "1" },
-    { seti: "Alan Birim Seti", ad: "Hektar", kisaltma: "Ha", carpan1: "10000", carpan2: "1", ana: "Hayır", sira: "2" },
-  ];
-  return rows.map((r, i) => ({
-    __rowId: `birim-seed-${i}`,
-    "Birim Seti": r.seti,
-    "Birim Adı": r.ad,
-    Kısaltma: r.kisaltma,
-    Çarpan1: r.carpan1,
-    Çarpan2: r.carpan2,
-    Anabirim: r.ana,
-    Sıra: r.sira,
+  return GIB_BIRIMLERI.map((b) => ({
+    __rowId: `birim-seed-${b.kod}`,
+    "Birim Seti": b.set,
+    "Birim Adı": b.ad,
+    Kısaltma: b.kisaltma,
+    "GİB Kodu": b.kod,
+    Çarpan1: b.carpan,
+    Çarpan2: "1",
+    Anabirim: b.ana ? "Evet" : "Hayır",
+    Sıra: String(b.sira),
     Durum: "Aktif",
   }));
 }
@@ -67,6 +40,7 @@ export function Birimler() {
   const [birimSeti, setBirimSeti] = useState(BIRIM_SETI_OPTIONS[0]);
   const [ad, setAd] = useState("");
   const [kisaltma, setKisaltma] = useState("");
+  const [gibKodu, setGibKodu] = useState("");
   const [carpan1, setCarpan1] = useState("1");
   const [carpan2, setCarpan2] = useState("1");
   const [anabirim, setAnabirim] = useState(false);
@@ -88,6 +62,7 @@ export function Birimler() {
     setBirimSeti(BIRIM_SETI_OPTIONS[0]);
     setAd("");
     setKisaltma("");
+    setGibKodu("");
     setCarpan1("1");
     setCarpan2("1");
     setAnabirim(false);
@@ -107,6 +82,7 @@ export function Birimler() {
         "Birim Seti": birimSeti,
         "Birim Adı": ad.trim(),
         Kısaltma: kisaltma.trim() || ad.trim().slice(0, 2),
+        "GİB Kodu": gibKodu.trim().toUpperCase() || "—",
         Çarpan1: carpan1 || "1",
         Çarpan2: carpan2 || "1",
         Anabirim: anabirim ? "Evet" : "Hayır",
@@ -125,7 +101,13 @@ export function Birimler() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-bold uppercase tracking-wide text-muted-text">Birim Setleri</h3>
+        <div>
+          <h3 className="text-sm font-bold uppercase tracking-wide text-muted-text">Birim Setleri</h3>
+          <p className="text-xs text-muted-text">
+            GİB UBL-TR kod listesindeki birimler hazır gelir; e-Fatura&apos;da &quot;GİB Kodu&quot; kullanılır. Çarpan1,
+            setin anabirimine göre karşılıktır.
+          </p>
+        </div>
         <button type="button" onClick={() => setModalOpen(true)} className={primaryButtonClass}>
           <Plus size={14} />
           Birim Ekle
@@ -146,7 +128,7 @@ export function Birimler() {
                 <table className="w-full border-collapse text-sm">
                   <thead>
                     <tr className="bg-muted-bg">
-                      {["Birim Adı", "Kısaltma", "Çarpan1", "Çarpan2", "Anabirim", "Sıra", "Durum", ""].map((h) => (
+                      {["Birim Adı", "Kısaltma", "GİB Kodu", "Çarpan1", "Çarpan2", "Anabirim", "Sıra", "Durum", ""].map((h) => (
                         <th key={h} className="whitespace-nowrap px-4 py-2 text-left text-xs font-semibold text-muted-text">
                           {h}
                         </th>
@@ -156,7 +138,7 @@ export function Birimler() {
                   <tbody>
                     {setRows.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="px-4 py-5 text-center text-sm text-muted-text">
+                        <td colSpan={9} className="px-4 py-5 text-center text-sm text-muted-text">
                           Bu sette birim tanımlı değil.
                         </td>
                       </tr>
@@ -168,6 +150,7 @@ export function Birimler() {
                           <tr key={r.__rowId} className="border-t border-border hover:bg-muted-bg/50">
                             <td className="whitespace-nowrap px-4 py-2 font-medium text-foreground">{r["Birim Adı"]}</td>
                             <td className="whitespace-nowrap px-4 py-2 text-muted-text">{r.Kısaltma}</td>
+                            <td className="whitespace-nowrap px-4 py-2 font-mono text-xs text-foreground">{r["GİB Kodu"] ?? "—"}</td>
                             <td className="whitespace-nowrap px-4 py-2 text-muted-text">{r.Çarpan1}</td>
                             <td className="whitespace-nowrap px-4 py-2 text-muted-text">{r.Çarpan2}</td>
                             <td className="whitespace-nowrap px-4 py-2">
@@ -220,6 +203,15 @@ export function Birimler() {
             <label className="flex flex-col gap-1 text-xs font-semibold text-muted-text">
               Kısaltma
               <input value={kisaltma} onChange={(e) => setKisaltma(e.target.value)} placeholder="Örn. Pk" className={inputClass} />
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-semibold text-muted-text">
+              GİB Birim Kodu
+              <input
+                value={gibKodu}
+                onChange={(e) => setGibKodu(e.target.value)}
+                placeholder="Örn. C62 (e-Fatura'da kullanılır)"
+                className={inputClass}
+              />
             </label>
             <div className="grid grid-cols-2 gap-3">
               <label className="flex flex-col gap-1 text-xs font-semibold text-muted-text">

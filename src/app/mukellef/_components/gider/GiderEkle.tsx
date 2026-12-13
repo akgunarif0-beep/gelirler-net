@@ -102,6 +102,8 @@ export function GiderEkle() {
         Bakiye: bakiye,
         "Ödeme Tarihi": odemeDurumu === "Ödenecek" ? toTrDate(odenecekTarih) : "—",
         Kategori: kategori || "—",
+        "KDV Tutarı": Number(kdvTutari) > 0 ? `${Number(kdvTutari).toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺` : "—",
+        __tarih: String(gideTarihi).slice(0, 10),
       },
       SEED_GIDERLER,
     );

@@ -47,6 +47,8 @@ function PersonelEkleForm() {
   const [telefon, setTelefon] = useState("");
   const [tcKimlik, setTcKimlik] = useState("");
   const [iban, setIban] = useState("");
+  const [brutUcret, setBrutUcret] = useState("");
+  const [iseGiris, setIseGiris] = useState("");
 
   const [bakiyeTarihi, setBakiyeTarihi] = useState("2026-09-22");
   const [bakiyeTutar, setBakiyeTutar] = useState("0");
@@ -75,6 +77,12 @@ function PersonelEkleForm() {
         "Adı Soyadı": `${isim.trim()} ${soyisim.trim()}`,
         İletişim: telefon.trim() || eposta.trim() || "—",
         Bakiye: bakiyeDisplay,
+        "Brüt Ücret": brutUcret.trim(),
+        "İşe Giriş": iseGiris,
+        "T.C. Kimlik No": tcKimlik.trim(),
+        "E-Posta": eposta.trim(),
+        Telefon: telefon.trim(),
+        IBAN: iban.trim(),
       },
       seed,
     );
@@ -85,6 +93,8 @@ function PersonelEkleForm() {
     setTelefon("");
     setTcKimlik("");
     setIban("");
+    setBrutUcret("");
+    setIseGiris("");
     setBakiyeTutar("0");
     setBakiyeAciklama("");
     setAciklama("");
@@ -144,6 +154,27 @@ function PersonelEkleForm() {
               value={iban}
               onChange={(e) => setIban(e.target.value)}
               placeholder="TR__ ____ ____ ____ ____ ____ __"
+              className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span className="font-medium text-foreground">Aylık Brüt Ücret (₺)</span>
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              value={brutUcret}
+              onChange={(e) => setBrutUcret(e.target.value)}
+              placeholder="Bordro hesabında kullanılır"
+              className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span className="font-medium text-foreground">İşe Giriş Tarihi</span>
+            <input
+              type="date"
+              value={iseGiris}
+              onChange={(e) => setIseGiris(e.target.value)}
               className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
             />
           </label>
@@ -277,7 +308,7 @@ function PersonelListesi() {
         <DataTable
           searchable
           searchPlaceholder="Personel ara..."
-          columns={["Adı Soyadı", "İletişim", "Bakiye"]}
+          columns={["Adı Soyadı", "İletişim", "Brüt Ücret", "Bakiye"]}
           rows={rows}
           rowKey={(r, i) => r.__rowId ?? String(i)}
           renderRowActions={(row) => (

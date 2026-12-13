@@ -1,15 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { Printer } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { downloadStub } from "@/lib/utils";
-import { BORDRO_DONEMLERI, hesaplaBordro, seedBordroPersonelListesi } from "./bordro-utils";
+import { BORDRO_DONEMLERI, hesaplaBordro, personelBrutUcret, seedBordroPersonelListesi } from "./bordro-utils";
 import { PusulaDetay } from "./BordrolarListesi";
 
 export function UcretHesapPusulasi() {
   const store = useMukellefStore();
+  const demo = store?.demo ?? true;
   // Bordro, Personel > Personel Listesi'ndeki kayıtlarla çalışır.
   const personelSeed = useMemo(() => seedBordroPersonelListesi(), []);
   const personel = store?.getExtraRows("personel-listesi", personelSeed) ?? personelSeed;
@@ -20,9 +22,19 @@ export function UcretHesapPusulasi() {
   const donem = BORDRO_DONEMLERI.find((d) => d.key === donemKey) ?? BORDRO_DONEMLERI[0];
 
   const hesap = useMemo(
-    () => hesaplaBordro(secilenPersonel.__rowId, secilenPersonel["Adı Soyadı"], donem.key, donem.label),
-    [secilenPersonel, donem],
+    () =>
+      secilenPersonel
+        ? hesaplaBordro(
+            secilenPersonel.__rowId,
+            secilenPersonel["Adı Soyadı"],
+            donem.key,
+            donem.label,
+            demo && !(secilenPersonel as Record<string, string>)["Brüt Ücret"] ? undefined : personelBrutUcret(secilenPersonel),
+          )
+        : null,
+    [secilenPersonel, donem, demo],
   );
+  if (!secilenPersonel || !hesap) return <PersonelYok />;
 
   const yazdir = () => {
     downloadStub(
@@ -79,5 +91,23 @@ export function UcretHesapPusulasi() {
         <PusulaDetay hesap={hesap} />
       </Card>
     </div>
+  );
+}
+
+function PersonelYok() {
+  return (
+    <Card className="flex flex-col items-center gap-3 py-10 text-center">
+      <p className="text-sm font-semibold text-foreground">Henüz personel kaydı yok</p>
+      <p className="max-w-md text-xs text-muted-text">
+        Bordro ve ücret hesap pusulası, Personel &gt; Personel Listesi&apos;ndeki kayıtlardan ve personel kartına
+        girilen brüt ücretten hesaplanır.
+      </p>
+      <Link
+        href="/mukellef/personel/personel-ekle"
+        className="rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1B3696]"
+      >
+        Personel Ekle
+      </Link>
+    </Card>
   );
 }

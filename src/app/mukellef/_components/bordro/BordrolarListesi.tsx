@@ -14,12 +14,14 @@ import {
   efektifKepKaydi,
   formatTl,
   hesaplaBordro,
+  personelBrutUcret,
   seedBordroPersonelListesi,
   type BordroHesap,
 } from "./bordro-utils";
 
 export function BordrolarListesi() {
   const store = useMukellefStore();
+  const demo = store?.demo ?? true;
   // Bordro, Personel > Personel Listesi'ndeki kayıtlarla çalışır.
   const personelSeed = useMemo(() => seedBordroPersonelListesi(), []);
   const personel = store?.getExtraRows("personel-listesi", personelSeed) ?? personelSeed;
@@ -32,11 +34,17 @@ export function BordrolarListesi() {
     return personel.map((p) => {
       const id = p.__rowId;
       const ad = p["Adı Soyadı"];
-      const hesap = hesaplaBordro(id, ad, donem.key, donem.label);
-      const kepKaydi = efektifKepKaydi(store?.bordroKepKayitlari?.[bordroKey(id, donem.key)], donem, id, ad);
+      const hesap = hesaplaBordro(
+        id,
+        ad,
+        donem.key,
+        donem.label,
+        demo && !(p as Record<string, string>)["Brüt Ücret"] ? undefined : personelBrutUcret(p),
+      );
+      const kepKaydi = efektifKepKaydi(store?.bordroKepKayitlari?.[bordroKey(id, donem.key)], donem, id, ad, demo);
       return { hesap, kepKaydi };
     });
-  }, [personel, donem, store?.bordroKepKayitlari]);
+  }, [personel, donem, store?.bordroKepKayitlari, demo]);
 
   const toplamNet = kayitlar.reduce((sum, k) => sum + k.hesap.netUcret, 0);
   const gonderilenSayisi = kayitlar.filter((k) => k.kepKaydi.durum === "Gönderildi").length;

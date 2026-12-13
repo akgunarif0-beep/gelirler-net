@@ -40,11 +40,27 @@ export function bordroKey(personelId: string, donem: string) {
  * "açık" dönem) ve öncesindeki iki ay (demo gerçekçiliği için varsayılan
  * olarak zaten "Gönderildi" kabul edilir — bkz. BordroKepKaydi varsayılanı
  * fonksiyonu). */
-export const BORDRO_DONEMLERI: { key: string; label: string; varsayilanGonderildi: boolean }[] = [
-  { key: "2026-08", label: "Ağustos 2026", varsayilanGonderildi: true },
-  { key: "2026-09", label: "Eylül 2026", varsayilanGonderildi: true },
-  { key: "2026-10", label: "Ekim 2026", varsayilanGonderildi: false },
-];
+const AY_ADLARI = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+
+/** İçinde bulunulan ay ve önceki iki ay (en yenisi sonda). */
+export const BORDRO_DONEMLERI: { key: string; label: string; varsayilanGonderildi: boolean }[] = (() => {
+  const simdi = new Date();
+  return [2, 1, 0].map((geri) => {
+    const d = new Date(simdi.getFullYear(), simdi.getMonth() - geri, 1);
+    return {
+      key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
+      label: `${AY_ADLARI[d.getMonth()]} ${d.getFullYear()}`,
+      varsayilanGonderildi: geri > 0,
+    };
+  });
+})();
+
+/** Personel kaydındaki aylık brüt ücret (girilmemişse 0) */
+export function personelBrutUcret(p: Record<string, string>): number {
+  const ham = (p["Brüt Ücret"] ?? "").replace(/[^\d,.-]/g, "");
+  const n = Number(ham.includes(",") ? ham.replace(/\./g, "").replace(",", ".") : ham);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
 
 const TR_CHAR_MAP: Record<string, string> = {
   ç: "c",
@@ -93,9 +109,16 @@ export interface BordroHesap {
  * indirimini, AGİ/engellilik indirimlerini ve yıl içindeki kümülatif
  * matrahı dikkate alır — burada sadeleştirilmiştir, muhasebesel olarak
  * birebir doğru değildir. */
-export function hesaplaBordro(personelId: string, adSoyad: string, donem: string, donemLabel: string): BordroHesap {
+export function hesaplaBordro(
+  personelId: string,
+  adSoyad: string,
+  donem: string,
+  donemLabel: string,
+  /** Personel kartındaki brüt ücret; verilmezse (demo) örnek bir ücret üretilir */
+  brut?: number,
+): BordroHesap {
   const r = seeded01(`${personelId}__brut`);
-  const brutUcret = Math.round((22000 + r * 43000) / 100) * 100;
+  const brutUcret = brut !== undefined ? Math.round(brut * 100) / 100 : Math.round((22000 + r * 43000) / 100) * 100;
   const sgkPrimiIsci = Math.round(brutUcret * 0.14);
   const issizlikSigortasiIsci = Math.round(brutUcret * 0.01);
   const gelirVergisiMatrahi = brutUcret - sgkPrimiIsci - issizlikSigortasiIsci;
@@ -132,9 +155,11 @@ export function efektifKepKaydi(
   donem: { key: string; varsayilanGonderildi: boolean },
   personelId: string,
   adSoyad: string,
+  /** Örnek "gönderildi" kayıtları yalnızca yönetici önizlemesinde (demo) üretilir */
+  demo = true,
 ): BordroKepKaydi {
   if (kayitli) return kayitli;
-  if (!donem.varsayilanGonderildi) {
+  if (!demo || !donem.varsayilanGonderildi) {
     return { durum: "Gönderilmedi" };
   }
   const r = seeded01(`${personelId}__${donem.key}__kep`);

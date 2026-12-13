@@ -8,6 +8,7 @@
 
 import { mukellefler } from "@/lib/mock-data";
 import { ILLER } from "@/lib/il-ilce";
+import { SIK_BIRIMLER } from "@/lib/gib-birimler";
 
 export type FieldType = "text" | "number" | "date" | "datetime" | "select" | "textarea";
 
@@ -132,7 +133,8 @@ export const PRODUCT_CATALOG: ProductCatalogEntry[] = [
   { name: "Nakliye Hizmeti", birim: "Sefer", fiyat: 3500 },
 ];
 
-export const BIRIM_OPTIONS = ["Adet", "Kg", "Litre", "Metre", "Saat", "Sefer", "Kutu", "Paket"];
+/** GİB birim adları (bkz. src/lib/gib-birimler.ts) */
+export const BIRIM_OPTIONS = SIK_BIRIMLER;
 
 const PARTY_NAMES = mukellefler.map((m) => m.name);
 

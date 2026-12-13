@@ -1,5 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
+import { readPlanPricing } from "@/lib/plan-pricing-store";
+import { getKayitByEmail } from "@/lib/kullanicilar-store";
 import { MUKELLEF_NAV, flattenNav } from "@/lib/nav-config";
 import { getGenericModuleContent, GENERIC_CATEGORY_SLUGS } from "@/lib/module-content";
 import { getDocumentModule } from "@/lib/document-modules";
@@ -212,8 +214,20 @@ export default async function MukellefPage({
       const { talep } = await searchParams;
       return <DestekSection session={session} talep={Array.isArray(talep) ? talep[0] : talep} />;
     }
-    case "paketler":
-      return <PaketlerSection />;
+    case "paketler": {
+      const [fiyatlar, kayit] = await Promise.all([
+        readPlanPricing(),
+        session.isKurucu ? Promise.resolve(null) : getKayitByEmail(session.email).catch(() => null),
+      ]);
+      return (
+        <PaketlerSection
+          fiyatlar={fiyatlar}
+          aktifPlan={kayit?.plan ?? null}
+          lisansBitis={kayit?.licenseUntil ?? session.licenseUntil ?? null}
+          denemeBaslangic={kayit?.trialStartedAt ?? session.trialStartedAt ?? null}
+        />
+      );
+    }
     case "e-belge-kontor":
       return <EBelgeKontorPage />;
     default:

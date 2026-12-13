@@ -39,6 +39,7 @@ import {
   type GibKimlikSonucu,
 } from "@/lib/gib-kimlik-servisi";
 import { isnetBelgeGonder } from "@/lib/isnet-efatura-servisi";
+import { kurDegeri } from "@/lib/doviz-kuru-yardimci";
 import { isnetIrsaliyeGonder } from "@/lib/isnet-eirsaliye-servisi";
 
 /** Formun "Diğer Bilgiler" sekmesindeki cari seçim alanları — seçenekler kullanıcının carilerinden gelir. */
@@ -264,8 +265,19 @@ export function DocumentCreateForm({
   };
   const currency = fields.dovizCinsi || "TRY";
 
-  const setField = (key: string, value: string) =>
+  const setField = (key: string, value: string) => {
+    if (key === "dovizCinsi") {
+      // Döviz seçilince kur, Ayarlar > Döviz Kuru Ayarları'ndaki (TCMB) kurdan doldurulur.
+      const kur = value === "TRY" ? 1 : kurDegeri(store?.genelAyarlar?.kurlar, value);
+      setFields((prev) => ({
+        ...prev,
+        dovizCinsi: value,
+        ...(kur ? { dovizKuru: kur.toLocaleString("tr-TR", { maximumFractionDigits: 4 }) } : {}),
+      }));
+      return;
+    }
     setFields((prev) => ({ ...prev, [key]: value }));
+  };
 
   const computeItem = (item: LineItem) => {
     const miktar = parseNum(item.miktar);
@@ -433,6 +445,25 @@ export function DocumentCreateForm({
           row[col.key] = fields[col.key] || "—";
       }
     }
+    // Raporlar (Satış, KDV, Cari Yaşlandırma) için ham değerler — listede gösterilmez.
+    const kdvDagilimi: Record<string, { matrah: number; kdv: number }> = {};
+    for (const it of items) {
+      if (!it.urun.trim()) continue;
+      const c = computeItem(it);
+      const oran = String(Math.round((it.kdvRate ?? 0) * 100));
+      const d = (kdvDagilimi[oran] ??= { matrah: 0, kdv: 0 });
+      d.matrah += c.tutar;
+      d.kdv += c.kdvTutar;
+    }
+    row.__matrah = String(totals.malHizmet);
+    row.__kdv = String(totals.kdvToplam);
+    row.__toplam = String(totals.genelToplam);
+    row.__doviz = currency;
+    row.__kur = String(parseNum(fields.dovizKuru || "1") || 1);
+    row.__tarih = (fields.faturaTarihi || fields.belgeTarihi || nowLocal()).slice(0, 10);
+    row.__vade = fields.vadeTarihi || "";
+    row.__proje = fields.projeKodu || "";
+    row.__kdvDagilimi = JSON.stringify(kdvDagilimi);
     return row;
   };
 

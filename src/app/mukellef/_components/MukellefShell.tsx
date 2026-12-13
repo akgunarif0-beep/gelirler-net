@@ -6,6 +6,7 @@ import type { Session } from "@/lib/auth";
 import { Sidebar } from "@/components/panel/Sidebar";
 import { MukellefHeader } from "./MukellefHeader";
 import { HatirlaticiPopup } from "./Hatirlaticilar";
+import { KurOtomatikGuncelleme } from "./KurOtomatikGuncelleme";
 
 export function MukellefShell({
   session,
@@ -34,6 +35,7 @@ export function MukellefShell({
         />
         <main className="flex-1 overflow-y-auto px-7 py-6">{children}</main>
         <HatirlaticiPopup />
+        <KurOtomatikGuncelleme />
       </div>
     </div>
   );

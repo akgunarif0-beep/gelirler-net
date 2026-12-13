@@ -5,6 +5,7 @@ import { StatTile } from "@/components/ui/Charts";
 import { genericModuleRowsDemo } from "@/lib/mock-data";
 import { useDemoIcerik } from "@/lib/mukellef-store";
 import { ReportTable } from "./reportUtils";
+import { StoktakiUrunlerRaporuGercek } from "./GercekRaporlar";
 
 const COLUMNS = [
   { key: "Ürün Kodu", label: "Ürün Kodu" },
@@ -15,7 +16,7 @@ const COLUMNS = [
   { key: "Toplam Değer", label: "Toplam Değer" },
 ];
 
-export function StoktakiUrunlerRaporu() {
+function StoktakiUrunlerRaporuDemo() {
   const demo = useDemoIcerik();
   const rows = genericModuleRowsDemo(demo, "rapor-stok-urunler", ["Ürün Kodu", "Ürün Adı", "Stok"], 30).map((r, i) => {
     const birimMaliyet = 45 + (i % 12) * 37;
@@ -49,4 +50,10 @@ export function StoktakiUrunlerRaporu() {
       </div>
     </div>
   );
+}
+
+/** Yönetici önizlemesinde örnek rapor, gerçek hesaplarda yalnızca girilen kayıtlardan hesaplanan rapor. */
+export function StoktakiUrunlerRaporu() {
+  const demo = useDemoIcerik();
+  return demo ? <StoktakiUrunlerRaporuDemo /> : <StoktakiUrunlerRaporuGercek />;
 }
