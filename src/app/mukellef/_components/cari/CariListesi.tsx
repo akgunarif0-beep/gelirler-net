@@ -2,13 +2,15 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { FileDown, MessageCircle, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { FileDown, MessageCircle, Pencil, Plus, Search, StickyNote, Trash2 } from "lucide-react";
+import { Modal } from "@/components/ui/Modal";
 import { sablonDoldur, waAc, waNumara } from "@/lib/whatsapp";
 import { useWhatsApp } from "../settings/WhatsAppAyarlari";
 import { Card } from "@/components/ui/Card";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { downloadCsv } from "@/lib/utils";
-import { CARI_LISTESI_STORE_KEY, buildSeedCariRows, cariDuzenleLinki } from "./CariEkle";
+import { CARI_LISTESI_STORE_KEY, NOT_SINIRI, buildSeedCariRows, cariDuzenleLinki } from "./CariEkle";
+import { inputClass, primaryButtonClass, secondaryButtonClass } from "../tanimlar/shared";
 
 const CARI_LISTESI_COLUMNS = [
   { key: "Cari Kodu", label: "C.Kodu" },
@@ -16,6 +18,8 @@ const CARI_LISTESI_COLUMNS = [
   { key: "Bakiye", label: "Bakiye" },
   { key: "İskonto Oranı", label: "İskonto" },
 ];
+
+const DISA_AKTARIM_COLUMNS = [...CARI_LISTESI_COLUMNS, { key: "Notlar", label: "Notlar" }];
 
 export function CariListesi({ activeSlug = "musteriler" }: { activeSlug?: "musteriler" | "tedarikciler" }) {
   const store = useMukellefStore();
@@ -35,7 +39,8 @@ export function CariListesi({ activeSlug = "musteriler" }: { activeSlug?: "muste
         (r["Cari Kodu"] ?? "").toLowerCase().includes(q) ||
         (r["Cari Ünvan"] ?? "").toLowerCase().includes(q) ||
         (r.Yetkili ?? "").toLowerCase().includes(q) ||
-        (r["Vergi/TC Kimlik No"] ?? "").toLowerCase().includes(q)
+        (r["Vergi/TC Kimlik No"] ?? "").toLowerCase().includes(q) ||
+        (r.Notlar ?? "").toLowerCase().includes(q)
       );
     });
   }, [rows, query, tipFiltre]);
@@ -52,6 +57,19 @@ export function CariListesi({ activeSlug = "musteriler" }: { activeSlug?: "muste
   }, [filtered]);
 
   const sil = (rowId: string) => store?.deleteExtraRow(CARI_LISTESI_STORE_KEY, rowId, seed);
+
+  const [notCari, setNotCari] = useState<Record<string, string> | null>(null);
+  const [notTaslak, setNotTaslak] = useState("");
+  const notAc = (r: Record<string, string>) => {
+    setNotCari(r);
+    setNotTaslak(r.Notlar ?? "");
+  };
+  const notKaydet = () => {
+    if (!notCari) return;
+    store?.updateExtraRow(CARI_LISTESI_STORE_KEY, notCari.__rowId, { Notlar: notTaslak.trim() }, seed);
+    store?.pushToast(notTaslak.trim() ? "Cari notu kaydedildi." : "Cari notu silindi.", "success");
+    setNotCari(null);
+  };
 
   const { ayar: waAyar, firma: waFirma } = useWhatsApp();
   const cariTelefonu = (r: Record<string, string>) =>
@@ -70,7 +88,7 @@ export function CariListesi({ activeSlug = "musteriler" }: { activeSlug?: "muste
   };
 
   const exportNow = () => {
-    downloadCsv("cari-listesi.csv", filtered, CARI_LISTESI_COLUMNS);
+    downloadCsv("cari-listesi.csv", filtered, DISA_AKTARIM_COLUMNS);
     store?.pushToast(`${filtered.length} cari kaydı dışa aktarıldı.`, "success");
   };
 
@@ -157,6 +175,17 @@ export function CariListesi({ activeSlug = "musteriler" }: { activeSlug?: "muste
                         {r["Cari Ünvan"]}
                       </Link>
                       <div className="text-xs text-muted-text">{r.Yetkili}</div>
+                      {r.Notlar ? (
+                        <button
+                          type="button"
+                          onClick={() => notAc(r)}
+                          title={r.Notlar}
+                          className="mt-0.5 flex max-w-[280px] items-center gap-1 text-left text-[11px] text-amber-700 hover:underline"
+                        >
+                          <StickyNote size={11} className="shrink-0" />
+                          <span className="truncate">{r.Notlar}</span>
+                        </button>
+                      ) : null}
                     </td>
                     <td className={`px-4 py-2.5 font-semibold ${bakiyeTone}`}>{r.Bakiye}</td>
                     <td className="px-4 py-2.5 text-muted-text">{r["İskonto Oranı"] ?? "—"}</td>
@@ -173,6 +202,15 @@ export function CariListesi({ activeSlug = "musteriler" }: { activeSlug?: "muste
                             <MessageCircle size={14} />
                           </button>
                         ) : null}
+                        <button
+                          type="button"
+                          onClick={() => notAc(r)}
+                          aria-label="Not"
+                          title={r.Notlar ? "Notu görüntüle / düzenle" : "Not ekle"}
+                          className={`flex h-7 w-7 items-center justify-center rounded-lg hover:bg-amber-50 hover:text-amber-700 ${r.Notlar ? "text-amber-600" : "text-muted-text"}`}
+                        >
+                          <StickyNote size={14} />
+                        </button>
                         <Link
                           href={cariDuzenleLinki(r.__rowId)}
                           aria-label="Düzenle"
@@ -205,6 +243,31 @@ export function CariListesi({ activeSlug = "musteriler" }: { activeSlug?: "muste
           <span className="text-destructive-text">TL Borç: {tl(toplamlar.borc)} ₺</span>
         </span>
       </div>
+      {notCari ? (
+        <Modal title={`Not — ${notCari["Cari Ünvan"]}`} onClose={() => setNotCari(null)}>
+          <div className="flex flex-col gap-2">
+            <textarea
+              value={notTaslak}
+              onChange={(e) => setNotTaslak(e.target.value.slice(0, NOT_SINIRI))}
+              rows={7}
+              placeholder="Cari hakkında notunuz…"
+              className={inputClass}
+              autoFocus
+            />
+            <span className="self-end text-[11px] text-muted-text">
+              {notTaslak.length} / {NOT_SINIRI}
+            </span>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setNotCari(null)} className={secondaryButtonClass}>
+                Vazgeç
+              </button>
+              <button type="button" onClick={notKaydet} className={primaryButtonClass}>
+                Kaydet
+              </button>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
     </Card>
   );
 }

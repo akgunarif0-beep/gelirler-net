@@ -94,6 +94,7 @@ export function aktarimTanimi(tur: AktarimTuru, s: AktarimSecenekleri): AktarimT
         { baslik: "Bakiye Tarihi", aciklama: "GG.AA.YYYY; boşsa bugün.", ornek: ["01.12.2026", ""], genislik: 13 },
         { baslik: "Para Birimi", aciklama: "TRY, USD, EUR veya GBP; boşsa TRY.", ornek: ["TRY", "TRY"], liste: PARA, genislik: 11 },
         { baslik: "İskonto Oranı (%)", aciklama: "Bu cariye özel varsayılan iskonto.", ornek: ["5", ""], genislik: 13 },
+        { baslik: "Notlar", aciklama: "Cari hakkında serbest not (en fazla 2000 karakter).", ornek: ["Ödemeleri ay sonunda yapıyor.", ""], genislik: 36 },
       ],
     };
   }
@@ -320,6 +321,7 @@ export function satirlariHazirla(
               "Vergi Dairesi": bosIse(al(r, "Vergi Dairesi")),
               "E-Fatura Mükellefi": "—",
               "İskonto Oranı": iskonto ? `%${iskonto}` : "—",
+              Notlar: al(r, "Notlar").slice(0, 2000),
               Adres: bosIse(al(r, "Adres")),
               Ülke: ulke,
               İl: bosIse(ilAd),

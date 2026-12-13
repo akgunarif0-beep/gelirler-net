@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Pencil, Save, Search, CircleCheck, CircleAlert, Loader2, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Pencil, Save, Search, CircleCheck, CircleAlert, Loader2, StickyNote, TriangleAlert } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { mukellefler } from "@/lib/mock-data";
@@ -19,6 +19,9 @@ import {
   ORNEK_VKN,
   type GibKimlikSonucu,
 } from "@/lib/gib-kimlik-servisi";
+
+/** Cari notu için karakter sınırı (panel verisi tek JSON'da tutulduğu için makul tutulur). */
+export const NOT_SINIRI = 2000;
 
 export const CARI_LISTESI_STORE_KEY = "musteri-tedarikci/cari-listesi";
 
@@ -123,6 +126,7 @@ function CariFormu({ duzenleId }: { duzenleId: string | null }) {
     BAKIYE_DURUM_OPTIONS.includes(d?.["Bakiye Durum"] ?? "") ? d!["Bakiye Durum"] : BAKIYE_DURUM_OPTIONS[0],
   );
   const [iskontoOrani, setIskontoOrani] = useState(deger(d, "İskonto Oranı").replace("%", ""));
+  const [notlar, setNotlar] = useState(d?.Notlar ?? "");
 
   const yeniKod = useMemo(() => {
     // Silinen kartlardan sonra çakışmasın diye en büyük koddan devam edilir.
@@ -202,6 +206,7 @@ function CariFormu({ duzenleId }: { duzenleId: string | null }) {
     setParaBirimi(CURRENCY_OPTIONS[0]);
     setBakiyeDurum(BAKIYE_DURUM_OPTIONS[0]);
     setIskontoOrani("");
+    setNotlar("");
   };
 
   const submit = (e: React.FormEvent) => {
@@ -246,6 +251,7 @@ function CariFormu({ duzenleId }: { duzenleId: string | null }) {
       "Ticaret Sicil No": ticaretSicilNo.trim() || "—",
       "Para Birimi": paraBirimi,
       "Bakiye Tarihi": bakiyeTarihi,
+      Notlar: notlar.trim(),
     };
     if (d) {
       // GİB sorgusu yapılmadıysa önceki e-Fatura bilgisi korunur.
@@ -611,8 +617,7 @@ function CariFormu({ duzenleId }: { duzenleId: string | null }) {
           <h2 className="text-sm font-bold text-foreground">Fiyatlandırma</h2>
           <p className="text-xs text-muted-text">
             Bu cariye özel bir varsayılan iskonto oranı tanımlayabilirsiniz — yeni fatura/teklif oluştururken bu cari
-            seçildiğinde oran otomatik önerilir (LucaNetOne incelemesinde görülen müşteri bazlı iskonto alanının
-            karşılığı).
+            seçildiğinde oran otomatik önerilir.
           </p>
         </div>
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-4">
@@ -630,6 +635,31 @@ function CariFormu({ duzenleId }: { duzenleId: string | null }) {
             />
           </label>
         </div>
+      </Card>
+
+      <Card className="flex flex-col gap-3.5">
+        <div>
+          <h2 className="flex items-center gap-1.5 text-sm font-bold text-foreground">
+            <StickyNote size={14} className="text-primary" />
+            Notlar
+          </h2>
+          <p className="text-xs text-muted-text">
+            Cari hakkında kendinize not alın: çalışma koşulları, ödeme alışkanlığı, görüşme notları, teslimat tercihleri…
+            Notlar yalnızca sizin panelinizde görünür; fatura veya tekliflere yazılmaz.
+          </p>
+        </div>
+        <label className="flex flex-col gap-1.5 text-sm">
+          <textarea
+            value={notlar}
+            onChange={(e) => setNotlar(e.target.value.slice(0, NOT_SINIRI))}
+            rows={5}
+            placeholder="Örn. Ödemeleri genelde ay sonunda yapıyor. Sevkiyat öncesi Ahmet Bey aranmalı."
+            className={inputClass}
+          />
+          <span className="self-end text-[11px] text-muted-text">
+            {notlar.length} / {NOT_SINIRI}
+          </span>
+        </label>
       </Card>
 
       <div className="flex justify-end gap-2">
