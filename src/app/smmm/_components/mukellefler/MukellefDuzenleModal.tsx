@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { CircleAlert, CircleCheck, Loader2, Save, Search, TriangleAlert } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { useSmmmStore, type Mukellef } from "@/lib/smmm-store";
 import {
-  gibKimlikMersisSorgula,
+  gibListeTarihiMetni,
+  gibMukellefSorgula,
+  gibSonucOzeti,
   numaraTipiVeGecerliligi,
   ORNEK_TCKN,
   ORNEK_VKN,
@@ -22,14 +23,9 @@ const inputClass =
 /**
  * Mükelleflerim > Düzenle modalı.
  *
- * "VKN/TCKN ile GİB'den Sorgula" burada, Ofis Entegrasyon durumuna göre
- * GERÇEKÇİ bir davranış sergiler: gerçek hayatta GİB kimlik/MERSİS
- * sorgulama uç noktalarına yalnızca yetkilendirilmiş bir GİB e-Beyanname
- * veya özel entegratör (e-Fatura) hesabı üzerinden erişilebilir. Bu yüzden
- * ofis Ayarlar > Entegrasyon Ayarları'ndan bu ikisinden biri (demo olarak)
- * bağlanmadan sorgu YAPILMAZ — kullanıcı önce bağlantıyı kurmaya
- * yönlendirilir. Bağlantı kurulduktan sonra sorgu, src/lib/gib-kimlik-servisi.ts
- * içindeki simüle edilmiş (gerçek bir GİB kaydı olmayan) veriyi döner.
+ * "VKN/TCKN ile GİB'den Sorgula", sunucudaki GİB e-Fatura kayıtlı kullanıcı
+ * listesinde arar (bkz. src/lib/gib-kimlik-servisi.ts). Kayıtlıysa ünvan ve
+ * e-Fatura durumu gelir; vergi dairesi, adres ve MERSİS elle girilir.
  */
 export function MukellefDuzenleModal({ mukellef, onClose }: { mukellef: Mukellef; onClose: () => void }) {
   const store = useSmmmStore();
@@ -51,19 +47,7 @@ export function MukellefDuzenleModal({ mukellef, onClose }: { mukellef: Mukellef
   const [sorguHata, setSorguHata] = useState("");
   const [sorguSonucu, setSorguSonucu] = useState<GibKimlikSonucu | null>(null);
 
-  const gibBagli = store?.ofisEntegrasyonlari["gib-e-beyanname"]?.bagli ?? false;
-  const eFaturaBagli = store?.ofisEntegrasyonlari["e-fatura-entegrator"]?.bagli ?? false;
-  const canliSorguHazir = gibBagli || eFaturaBagli;
-
   const sorgula = async () => {
-    if (!canliSorguHazir) {
-      store?.pushToast(
-        "GİB'den canlı sorgu yapabilmek için önce Ayarlar > Entegrasyon Ayarları'ndan GİB e-Beyanname veya e-Fatura/e-Arşiv Entegratörü bağlantısını kurmalısınız.",
-        "destructive",
-      );
-      return;
-    }
-
     const { tip, temiz } = numaraTipiVeGecerliligi(vkn);
     if (!temiz) {
       store?.pushToast("Lütfen bir VKN/TCKN giriniz.", "destructive");
@@ -78,7 +62,7 @@ export function MukellefDuzenleModal({ mukellef, onClose }: { mukellef: Mukellef
     setSorgulaniyor(true);
     setSorguHata("");
     setSorguSonucu(null);
-    const sonuc = await gibKimlikMersisSorgula(vkn);
+    const sonuc = await gibMukellefSorgula(vkn);
     setSorgulaniyor(false);
 
     if (!sonuc.ok) {
@@ -89,19 +73,11 @@ export function MukellefDuzenleModal({ mukellef, onClose }: { mukellef: Mukellef
 
     const data = sonuc.data;
     setSorguSonucu(data);
-    setName(data.adSoyadVeyaUnvan);
     setType(data.tip === "tuzel" ? "Kurumlar Vergisi" : "Gelir Vergisi");
-    setVergiDairesi(data.vergiDairesi);
-    setIl(data.il);
-    setIlce(data.ilce);
-    setAdres(data.adres);
-    setMersisNo(data.mersisNo ?? "");
-    setTicaretSicilNo(data.ticaretSicilNo ?? "");
-    if (data.kayitliEPosta) setEPosta((prev) => prev || data.kayitliEPosta!);
-
+    if (data.kayitli && data.adSoyadVeyaUnvan) setName(data.adSoyadVeyaUnvan);
     store?.pushToast(
-      `"${gibBagli ? "GİB e-Beyanname" : "e-Fatura Entegratörü"}" bağlantınız üzerinden (demo) sorgulandı: "${data.adSoyadVeyaUnvan}" — bu örnek/simüle bir veridir, gerçek bir GİB kaydı değildir. Kaydetmeden önce bilgileri kontrol edin.`,
-      "success",
+      data.kayitli ? `"${data.adSoyadVeyaUnvan}" — ${gibSonucOzeti(data)}` : gibSonucOzeti(data),
+      data.kayitli ? "success" : "info",
     );
   };
 
@@ -131,32 +107,13 @@ export function MukellefDuzenleModal({ mukellef, onClose }: { mukellef: Mukellef
   return (
     <Modal title={`Mükellefi Düzenle — ${mukellef.name}`} onClose={onClose} maxWidth="max-w-2xl">
       <div className="flex flex-col gap-4">
-        {!canliSorguHazir ? (
-          <div className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-3 text-xs leading-relaxed text-amber-900">
-            <TriangleAlert size={16} className="mt-0.5 shrink-0" />
-            <div>
-              <strong>GİB&apos;den canlı sorgu için bağlantı gerekli:</strong> VKN/TCKN ile sorgu yapabilmeniz için
-              önce ofis genelinde bir <strong>GİB e-Beyanname</strong> veya{" "}
-              <strong>e-Fatura/e-Arşiv Entegratörü</strong> bağlantısı kurulmalıdır — gerçek hayatta bu sorgu, GİB&apos;e
-              yalnızca yetkilendirilmiş bir entegratör üzerinden yapılabilir.{" "}
-              <Link
-                href="/smmm/ayarlar/entegrasyon-ayarlari"
-                onClick={onClose}
-                className="font-semibold underline underline-offset-2 hover:text-amber-950"
-              >
-                Entegrasyon Ayarlarına git →
-              </Link>
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-start gap-2 rounded-lg bg-muted-bg px-3 py-2 text-[11px] text-muted-text">
-            <CircleCheck size={13} className="mt-0.5 shrink-0 text-success" />
-            <span>
-              {gibBagli ? "GİB e-Beyanname" : "e-Fatura/e-Arşiv Entegratörü"} bağlantınız aktif — canlı (demo) sorgu
-              yapılabilir. Dönen veriler yine de gerçek bir GİB kaydı değildir, simüle edilmiştir.
-            </span>
-          </div>
-        )}
+        <div className="flex items-start gap-2 rounded-lg bg-muted-bg px-3 py-2 text-[11px] text-muted-text">
+          <CircleCheck size={13} className="mt-0.5 shrink-0 text-success" />
+          <span>
+            GİB&apos;den Sorgula, GİB&apos;in e-Fatura kayıtlı kullanıcı listesinden ünvanı ve e-Fatura durumunu
+            getirir. Vergi dairesi, adres ve MERSİS bilgisi bu listede yoktur; elle girilir.
+          </span>
+        </div>
 
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
           <label className="flex flex-col gap-1.5 text-sm sm:col-span-2">
@@ -176,7 +133,7 @@ export function MukellefDuzenleModal({ mukellef, onClose }: { mukellef: Mukellef
                 className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#0D9488] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#0B7A70] disabled:opacity-60"
               >
                 {sorgulaniyor ? <Loader2 size={13} className="animate-spin" /> : <Search size={13} />}
-                {sorgulaniyor ? "Sorgulanıyor..." : "GİB'den Sorgula (Demo)"}
+                {sorgulaniyor ? "Sorgulanıyor..." : "GİB'den Sorgula"}
               </button>
             </div>
             {sorguHata ? (
@@ -185,9 +142,20 @@ export function MukellefDuzenleModal({ mukellef, onClose }: { mukellef: Mukellef
                 {sorguHata}
               </span>
             ) : sorguSonucu ? (
-              <span className="flex items-center gap-1.5 text-xs font-medium text-success">
-                <CircleCheck size={13} />
-                {sorguSonucu.tip === "tuzel" ? "Tüzel kişi" : "Gerçek kişi"} bulundu (demo verisi)
+              <span
+                className={`flex items-start gap-1.5 text-xs font-medium ${sorguSonucu.kayitli ? "text-success" : "text-amber-700"}`}
+              >
+                {sorguSonucu.kayitli ? (
+                  <CircleCheck size={13} className="mt-px shrink-0" />
+                ) : (
+                  <TriangleAlert size={13} className="mt-px shrink-0" />
+                )}
+                <span>
+                  {gibSonucOzeti(sorguSonucu)}
+                  {gibListeTarihiMetni(sorguSonucu) ? (
+                    <span className="font-normal text-muted-text"> ({gibListeTarihiMetni(sorguSonucu)})</span>
+                  ) : null}
+                </span>
               </span>
             ) : null}
           </label>

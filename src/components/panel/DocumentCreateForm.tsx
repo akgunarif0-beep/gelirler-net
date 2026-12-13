@@ -31,7 +31,8 @@ import {
 } from "@/lib/document-modules";
 import { CARI_LISTESI_STORE_KEY, buildSeedCariRows } from "@/app/mukellef/_components/cari/CariEkle";
 import {
-  gibKimlikMersisSorgula,
+  gibMukellefSorgula,
+  gibSonucOzeti,
   numaraTipiVeGecerliligi,
   ORNEK_TCKN,
   ORNEK_VKN,
@@ -216,7 +217,7 @@ export function DocumentCreateForm({
     setCaSorgulaniyor(true);
     setCaSorguHata("");
     setCaSorguSonucu(null);
-    const sonuc = await gibKimlikMersisSorgula(temiz);
+    const sonuc = await gibMukellefSorgula(temiz);
     setCaSorgulaniyor(false);
     if (!sonuc.ok) {
       setCaSorguHata(sonuc.hata);
@@ -224,10 +225,7 @@ export function DocumentCreateForm({
     }
     const data = sonuc.data;
     setCaSorguSonucu(data);
-    setCaUnvan(data.adSoyadVeyaUnvan);
-    setCaVergiDairesi(data.vergiDairesi);
-    setCaMersisNo(data.mersisNo ?? "");
-    setCaAdres(data.adres);
+    if (data.kayitli && data.adSoyadVeyaUnvan) setCaUnvan(data.adSoyadVeyaUnvan);
   };
 
   const saveCariQuickAdd = () => {
@@ -252,15 +250,15 @@ export function DocumentCreateForm({
         "MERSİS No": caMersisNo.trim() || "—",
         "Vergi Dairesi": caVergiDairesi.trim() || "—",
         "E-Fatura Mükellefi": caSorguSonucu ? (caSorguSonucu.eFaturaMukellefi ? "Evet" : "Hayır") : "—",
+        "E-Fatura Etiketi": caSorguSonucu?.pkEtiketleri[0] ?? "—",
+        Adres: caAdres.trim() || "—",
       },
       cariSeed,
     );
     setPartySelection(caUnvan.trim());
     setCariQuickAddOpen(false);
     store?.pushToast(
-      `"${caUnvan.trim()}" cari kartı oluşturuldu ve ${form.party.fieldLabel.toLowerCase()} olarak seçildi.${
-        caSorguSonucu ? " (GİB sorgusu demo veridir — bilgileri gerçek kayıtla karşılaştırdığınızdan emin olun.)" : ""
-      }`,
+      `"${caUnvan.trim()}" cari kartı oluşturuldu ve ${form.party.fieldLabel.toLowerCase()} olarak seçildi.`,
       "success",
     );
   };
@@ -1123,19 +1121,10 @@ export function DocumentCreateForm({
         >
           <div className="flex flex-col gap-3">
             <p className="text-xs text-muted-text">
-              T.C. Kimlik No veya Vergi Kimlik No girip GİB e-Beyan Entegratör servisinden unvan, vergi dairesi ve
-              MERSİS bilgilerini otomatik çekin. Kaydettiğinizde bu kişi/kurum kalıcı bir cari kartı olarak
+              T.C. Kimlik No veya Vergi Kimlik No girip GİB e-Fatura kayıtlı kullanıcı listesinden ünvanı ve
+              e-Fatura durumunu çekin; vergi dairesi ve adresi elle girin. Kaydettiğinizde bu kişi/kurum kalıcı bir cari kartı olarak
               Müşteri/Tedarikçi &gt; Cari Listesi&apos;ne eklenir ve bu faturada {form.party.fieldLabel.toLowerCase()} olarak seçilir.
             </p>
-            <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
-              <TriangleAlert size={15} className="mt-0.5 shrink-0" />
-              <span>
-                <strong>Demo/Simülasyon verisi:</strong> Sorgu, TCKN/VKN&apos;nin biçimini (kontrol basamağını)
-                gerçek MERNİS/GİB algoritmasıyla doğrular; ancak dönen isim/unvan, adres ve MERSİS bilgileri{" "}
-                <strong>gerçek bir GİB kaydı değildir</strong> (gerçek entegratör yetkilendirmesi bu ortamda yok).
-                Kaydetmeden önce alanları mutlaka kontrol edip gerekirse elle düzeltin.
-              </span>
-            </div>
             <label className="flex flex-col gap-1 text-xs font-semibold text-muted-text">
               T.C. Kimlik No / Vergi Kimlik No
               <div className="flex gap-2">
@@ -1164,10 +1153,15 @@ export function DocumentCreateForm({
                 {caSorguHata}
               </span>
             ) : caSorguSonucu ? (
-              <span className="flex items-center gap-1.5 text-xs font-medium text-success">
-                <CircleCheck size={13} />
-                {caSorguSonucu.tip === "tuzel" ? "Tüzel kişi" : "Gerçek kişi"} bulundu (demo verisi) —{" "}
-                {caSorguSonucu.eFaturaMukellefi ? "e-Fatura mükellefi" : "e-Arşiv Fatura kesilmeli"}
+              <span
+                className={`flex items-start gap-1.5 text-xs font-medium ${caSorguSonucu.kayitli ? "text-success" : "text-amber-700"}`}
+              >
+                {caSorguSonucu.kayitli ? (
+                  <CircleCheck size={13} className="mt-px shrink-0" />
+                ) : (
+                  <TriangleAlert size={13} className="mt-px shrink-0" />
+                )}
+                {gibSonucOzeti(caSorguSonucu)}
               </span>
             ) : null}
             <label className="flex flex-col gap-1 text-xs font-semibold text-muted-text">

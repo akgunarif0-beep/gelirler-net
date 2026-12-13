@@ -11,7 +11,9 @@ import { CURRENCY_OPTIONS } from "@/lib/document-modules";
 import { ILLER, ULKELER, ilceler } from "@/lib/il-ilce";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "../tanimlar/shared";
 import {
-  gibKimlikMersisSorgula,
+  gibListeTarihiMetni,
+  gibMukellefSorgula,
+  gibSonucOzeti,
   numaraTipiVeGecerliligi,
   ORNEK_TCKN,
   ORNEK_VKN,
@@ -147,7 +149,7 @@ function CariFormu({ duzenleId }: { duzenleId: string | null }) {
     setSorgulaniyor(true);
     setSorguHata("");
     setSorguSonucu(null);
-    const sonuc = await gibKimlikMersisSorgula(tcKimlikNo);
+    const sonuc = await gibMukellefSorgula(tcKimlikNo);
     setSorgulaniyor(false);
 
     if (!sonuc.ok) {
@@ -159,34 +161,17 @@ function CariFormu({ duzenleId }: { duzenleId: string | null }) {
     const data = sonuc.data;
     setSorguSonucu(data);
     setBireyselKurumsal(data.tip === "gercek" ? "Bireysel" : "Kurumsal");
-    setCariUnvan(data.adSoyadVeyaUnvan);
-    if (data.tip === "gercek") {
-      const [isim, ...rest] = data.adSoyadVeyaUnvan.split(" ");
-      setYetkiliIsim(isim ?? "");
-      setYetkiliSoyisim(rest.join(" "));
-    } else {
-      setYetkiliIsim("");
-      setYetkiliSoyisim("");
+    if (data.kayitli && data.adSoyadVeyaUnvan) {
+      setCariUnvan(data.adSoyadVeyaUnvan);
+      if (data.tip === "gercek") {
+        const parcalar = data.adSoyadVeyaUnvan.split(" ").filter(Boolean);
+        setYetkiliIsim(parcalar.length > 1 ? parcalar.slice(0, -1).join(" ") : (parcalar[0] ?? ""));
+        setYetkiliSoyisim(parcalar.length > 1 ? parcalar[parcalar.length - 1] : "");
+      }
     }
-    setVergiDairesi(data.vergiDairesi);
-    // GİB'den gelen il/ilçe büyük harfli olabilir — listedeki yazımla eşleştir.
-    const esit = (a: string, b: string) => a.toLocaleUpperCase("tr-TR") === b.toLocaleUpperCase("tr-TR");
-    const bulunanIl = ILLER.find((x) => esit(x.ad, data.il))?.ad ?? data.il;
-    setUlke("Türkiye");
-    setIl(bulunanIl);
-    setIlce(ilceler(bulunanIl).find((x) => esit(x, data.ilce)) ?? data.ilce);
-    setAdres(data.adres);
-    setMersisNo(data.mersisNo ?? "");
-    setTicaretSicilNo(data.ticaretSicilNo ?? "");
-    if (data.kayitliEPosta) setEPosta((prev) => prev || data.kayitliEPosta!);
-
     store?.pushToast(
-      `Demo sorgusu tamamlandı: "${data.adSoyadVeyaUnvan}" (örnek/simüle veri, gerçek GİB kaydı değildir) — ${
-        data.eFaturaMukellefi
-          ? "e-Fatura kapsamında gösteriliyor, faturanızı e-Fatura olarak düzenleyin."
-          : "e-Fatura mükellefi değil olarak gösteriliyor, e-Arşiv Fatura düzenlemeniz gerekir."
-      } Kaydetmeden önce bilgileri gerçek kayıtla karşılaştırıp gerekirse düzeltin.`,
-      "success",
+      data.kayitli ? `"${data.adSoyadVeyaUnvan}" — ${gibSonucOzeti(data)}` : gibSonucOzeti(data),
+      data.kayitli ? "success" : "info",
     );
   };
 
@@ -247,6 +232,7 @@ function CariFormu({ duzenleId }: { duzenleId: string | null }) {
       "MERSİS No": mersisNo.trim() || "—",
       "Vergi Dairesi": vergiDairesi.trim() || "—",
       "E-Fatura Mükellefi": sorguSonucu ? (sorguSonucu.eFaturaMukellefi ? "Evet" : "Hayır") : "—",
+      "E-Fatura Etiketi": sorguSonucu?.pkEtiketleri[0] ?? "—",
       "İskonto Oranı": iskontoOrani.trim() ? `%${iskontoOrani.trim()}` : "—",
       Adres: adres.trim() || "—",
       Ülke: ulke,
@@ -263,7 +249,10 @@ function CariFormu({ duzenleId }: { duzenleId: string | null }) {
     };
     if (d) {
       // GİB sorgusu yapılmadıysa önceki e-Fatura bilgisi korunur.
-      if (!sorguSonucu) kayit["E-Fatura Mükellefi"] = d["E-Fatura Mükellefi"] ?? "—";
+      if (!sorguSonucu) {
+        kayit["E-Fatura Mükellefi"] = d["E-Fatura Mükellefi"] ?? "—";
+        kayit["E-Fatura Etiketi"] = d["E-Fatura Etiketi"] ?? "—";
+      }
       store?.updateExtraRow(CARI_LISTESI_STORE_KEY, d.__rowId, kayit, seed);
       store?.pushToast("Cari kartı güncellendi.", "success");
       router.push(
@@ -315,16 +304,6 @@ function CariFormu({ duzenleId }: { duzenleId: string | null }) {
               : "Bu alandan yeni bir cari kartı açabilirsiniz."}
           </p>
         </div>
-        <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
-          <TriangleAlert size={15} className="mt-0.5 shrink-0" />
-          <span>
-            <strong>Demo/Simülasyon verisi:</strong> &quot;GİB&apos;den Sorgula&quot; girdiğiniz TCKN/VKN&apos;nin
-            biçimini (kontrol basamağını) gerçek MERNİS/GİB algoritmasıyla doğrular; ancak dönen isim/unvan, adres,
-            vergi dairesi ve MERSİS bilgileri <strong>gerçek bir GİB kaydı değildir</strong> — bu ortamda gerçek
-            entegratör yetkilendirmesi (mali mühür/e-imza + API anahtarı) bulunmadığından gerçek kimlik verisine
-            erişilemez. Faturaya işlemeden önce bilgileri mutlaka kontrol edip elle düzeltin.
-          </span>
-        </div>
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
           <label className="flex flex-col gap-1.5 text-sm sm:col-span-1">
             <span className="font-medium text-foreground">
@@ -366,14 +345,25 @@ function CariFormu({ duzenleId }: { duzenleId: string | null }) {
                 {sorguHata}
               </span>
             ) : sorguSonucu ? (
-              <span className="flex items-center gap-1.5 text-xs font-medium text-success">
-                <CircleCheck size={13} />
-                {sorguSonucu.tip === "tuzel" ? "Tüzel kişi" : "Gerçek kişi"} bulundu (demo verisi) —{" "}
-                {sorguSonucu.eFaturaMukellefi ? "e-Fatura mükellefi" : "e-Arşiv Fatura kesilmeli"}
+              <span
+                className={`flex items-start gap-1.5 text-xs font-medium ${sorguSonucu.kayitli ? "text-success" : "text-amber-700"}`}
+              >
+                {sorguSonucu.kayitli ? (
+                  <CircleCheck size={13} className="mt-px shrink-0" />
+                ) : (
+                  <TriangleAlert size={13} className="mt-px shrink-0" />
+                )}
+                <span>
+                  {gibSonucOzeti(sorguSonucu)}
+                  {gibListeTarihiMetni(sorguSonucu) ? (
+                    <span className="font-normal text-muted-text"> ({gibListeTarihiMetni(sorguSonucu)})</span>
+                  ) : null}
+                </span>
               </span>
             ) : (
               <span className="text-xs text-muted-text">
-                GİB e-Beyan Entegratör servisinden (demo/mock) unvan, vergi dairesi ve MERSİS bilgisi çeker.
+                GİB e-Fatura kayıtlı kullanıcı listesinden ünvan ve e-Fatura durumu gelir. Vergi dairesi ve adres
+                bu listede yoktur, elle girilir.
               </span>
             )}
           </label>
