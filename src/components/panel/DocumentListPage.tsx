@@ -242,7 +242,7 @@ export function DocumentListPage({
               className="flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1B3696]"
             >
               <FileSpreadsheet size={13} />
-              Excelden Aktar
+              Excel&apos;e Aktar
             </button>
           ) : null}
           {config.createButtonLabel ? (

@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { FileDown, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { FileDown, MessageCircle, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { sablonDoldur, waAc, waNumara } from "@/lib/whatsapp";
+import { useWhatsApp } from "../settings/WhatsAppAyarlari";
 import { Card } from "@/components/ui/Card";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { downloadCsv } from "@/lib/utils";
@@ -50,6 +52,22 @@ export function CariListesi({ activeSlug = "musteriler" }: { activeSlug?: "muste
   }, [filtered]);
 
   const sil = (rowId: string) => store?.deleteExtraRow(CARI_LISTESI_STORE_KEY, rowId, seed);
+
+  const { ayar: waAyar, firma: waFirma } = useWhatsApp();
+  const cariTelefonu = (r: Record<string, string>) =>
+    [r.GSM, r.Telefon].find((t) => t && t !== "—" && waNumara(t)) ?? "";
+  /** Borçlu cariye ödeme hatırlatması, diğerlerine genel mesaj hazırlar. */
+  const whatsappYaz = (r: Record<string, string>) => {
+    const borclu = r["Bakiye Durum"] === "Borcu Var";
+    waAc(
+      cariTelefonu(r),
+      sablonDoldur(borclu ? waAyar.hatirlatmaSablonu : waAyar.genelSablon, {
+        cari: r.Yetkili && r.Yetkili !== "—" ? r.Yetkili : r["Cari Ünvan"],
+        firma: waFirma,
+        bakiye: (r.Bakiye ?? "").replace(/^\([AB]\)\s*-?/, ""),
+      }),
+    );
+  };
 
   const exportNow = () => {
     downloadCsv("cari-listesi.csv", filtered, CARI_LISTESI_COLUMNS);
@@ -144,6 +162,17 @@ export function CariListesi({ activeSlug = "musteriler" }: { activeSlug?: "muste
                     <td className="px-4 py-2.5 text-muted-text">{r["İskonto Oranı"] ?? "—"}</td>
                     <td className="px-4 py-2.5">
                       <div className="flex items-center justify-end gap-1">
+                        {cariTelefonu(r) ? (
+                          <button
+                            type="button"
+                            onClick={() => whatsappYaz(r)}
+                            aria-label="WhatsApp'tan yaz"
+                            title={r["Bakiye Durum"] === "Borcu Var" ? "WhatsApp ile ödeme hatırlatması" : "WhatsApp'tan yaz"}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg text-[#15803D] hover:bg-[#DCFCE7]"
+                          >
+                            <MessageCircle size={14} />
+                          </button>
+                        ) : null}
                         <Link
                           href={cariDuzenleLinki(r.__rowId)}
                           aria-label="Düzenle"

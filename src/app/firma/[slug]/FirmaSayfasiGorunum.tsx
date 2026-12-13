@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Building2, Globe, Landmark, Mail, MapPin, Phone } from "lucide-react";
+import { Building2, Globe, Landmark, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import type { FirmaSayfasiAyari } from "@/lib/firma-sayfasi";
 import type { FirmaBilgileriData } from "@/lib/mukellef-store";
 
@@ -11,10 +11,13 @@ export function FirmaSayfasiGorunum({
   ayar,
   firma,
   logo,
+  whatsapp = "",
 }: {
   ayar: FirmaSayfasiAyari;
   firma: Partial<FirmaBilgileriData>;
   logo: string;
+  /** Uluslararası biçimde WhatsApp numarası (ör. 905320000000) */
+  whatsapp?: string;
 }) {
   const iletisim = [
     temiz(firma.telefon) && { ikon: Phone, etiket: "Telefon", deger: temiz(firma.telefon), href: `tel:${temiz(firma.telefon).replace(/[^\d+]/g, "")}` },
@@ -48,6 +51,17 @@ export function FirmaSayfasiGorunum({
           <h1 className="text-2xl font-bold text-foreground sm:text-3xl">{firma.unvan}</h1>
           {ayar.hakkimizda ? (
             <p className="max-w-xl whitespace-pre-line text-sm leading-relaxed text-muted-text">{ayar.hakkimizda}</p>
+          ) : null}
+          {whatsapp ? (
+            <a
+              href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(`Merhaba ${firma.unvan ?? ""}, bilgi almak istiyorum.`)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-1 flex items-center gap-2 rounded-full bg-[#16A34A] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#15803D]"
+            >
+              <MessageCircle size={16} />
+              WhatsApp&apos;tan Yazın
+            </a>
           ) : null}
         </section>
 

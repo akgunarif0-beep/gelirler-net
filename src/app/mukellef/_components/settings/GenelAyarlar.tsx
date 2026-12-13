@@ -10,6 +10,7 @@ import { useMukellefStore, type DovizKuru } from "@/lib/mukellef-store";
 import { KDV_OPTIONS } from "@/lib/document-modules";
 import { logoKucult } from "@/lib/logo";
 import { IcerikSifirlaBolumu } from "./IcerikSifirla";
+import { WhatsAppAyarlariBolumu } from "./WhatsAppAyarlari";
 
 function Section({
   title,
@@ -660,6 +661,7 @@ export function GenelAyarlar() {
         {!dirty && !saving ? <span className="text-xs text-muted-text">Tüm değişiklikler kaydedildi.</span> : null}
       </div>
     </form>
+    <WhatsAppAyarlariBolumu />
     <IcerikSifirlaBolumu />
     </>
   );

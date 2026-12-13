@@ -11,6 +11,7 @@ import {
 } from "react";
 import { panelVerisiKaydet } from "@/app/actions/panel-veri";
 import { islemKaydet, kayitEtiketi, modulAdi } from "@/lib/islem-gunlugu";
+import type { WhatsAppAyarlari } from "@/lib/whatsapp";
 import { CheckCircle2, Info, X, XCircle } from "lucide-react";
 import { mukellefDestekTicketleriInitial as initialDestekTicketleri, mukellefler as demoCariler } from "@/lib/mock-data";
 import { DOCUMENT_MODULES, buildDocRows } from "@/lib/document-modules";
@@ -537,6 +538,8 @@ export interface GenelAyarlarData {
   logoName: string | null;
   /** Küçültülmüş logo (data URL) — teklif/fatura çıktılarında kullanılır. */
   logoDataUrl?: string | null;
+  /** WhatsApp tıkla-gönder ayarları (bkz. src/lib/whatsapp.ts) */
+  whatsapp?: WhatsAppAyarlari;
   bakimModu: boolean;
   tarihFormati: string;
   maliMusavirGonderim: boolean;
@@ -644,6 +647,8 @@ export interface MukellefStoreValue {
   extraRows: Record<string, Record<string, string>[]>;
   getExtraRows: (key: string, seedRows: Record<string, string>[]) => Record<string, string>[];
   addExtraRow: (key: string, row: Record<string, string>, seedRows: Record<string, string>[]) => void;
+  /** Çok sayıda satırı tek seferde ekler (İçeri Aktarma) — günlüğe tek kayıt düşer. */
+  addExtraRowsToplu: (key: string, rows: Record<string, string>[], seedRows: Record<string, string>[], aciklama?: string) => void;
   deleteExtraRow: (key: string, rowId: string, seedRows: Record<string, string>[]) => void;
   /** In-place field patch for a single extraRows row (e.g. cart-style +/-
    * quantity adjusters) — unlike delete+add this doesn't reorder the list
@@ -1135,6 +1140,25 @@ export function MukellefStoreProvider({
     [demo],
   );
 
+  const addExtraRowsToplu = useCallback<MukellefStoreValue["addExtraRowsToplu"]>(
+    (key, rows, seedRows, aciklama) => {
+      if (rows.length === 0) return;
+      setExtraRows((prev) => {
+        const existing = prev[key] ?? (demo || REFERANS_LISTELERI.has(key) ? seedRows : []);
+        return { ...prev, [key]: [...rows, ...existing] };
+      });
+      if (!demo) {
+        islemKaydet({
+          modul: modulAdi(key),
+          islem: "İçeri Aktarıldı",
+          islemId: `toplu-${Date.now()}`,
+          aciklama: aciklama ?? `${rows.length} kayıt içeri aktarıldı`,
+        });
+      }
+    },
+    [demo],
+  );
+
   const deleteExtraRow = useCallback<MukellefStoreValue["deleteExtraRow"]>(
     (key, rowId, seedRows) => {
       setExtraRows((prev) => {
@@ -1583,6 +1607,7 @@ export function MukellefStoreProvider({
       extraRows,
       getExtraRows,
       addExtraRow,
+      addExtraRowsToplu,
       deleteExtraRow,
       updateExtraRow,
       kontorBalances,
@@ -1660,6 +1685,7 @@ export function MukellefStoreProvider({
       extraRows,
       getExtraRows,
       addExtraRow,
+      addExtraRowsToplu,
       deleteExtraRow,
       updateExtraRow,
       kontorBalances,

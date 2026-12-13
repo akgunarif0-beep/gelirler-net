@@ -2,11 +2,13 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { CircleCheck, CircleX, Download, Palette, Pencil, FileDown, FileCheck, FileText, Mail, Plus, Search, Trash2 } from "lucide-react";
+import { CircleCheck, CircleX, Download, Palette, Pencil, FileDown, FileCheck, FileText, Mail, MessageCircle, Plus, Search, Trash2 } from "lucide-react";
+import { sablonDoldur, waAc } from "@/lib/whatsapp";
+import { useWhatsApp } from "../settings/WhatsAppAyarlari";
 import { Card } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
-import { useMukellefStore } from "@/lib/mukellef-store";
+import { CARI_STORE_KEY, useMukellefStore } from "@/lib/mukellef-store";
 import { downloadCsv } from "@/lib/utils";
 import { TEKLIF_LISTESI_STORE_KEY } from "./TeklifOlustur";
 import { teklifPdfAc, useTeklifTasarim } from "./teklif-ortak";
@@ -80,6 +82,25 @@ export function TeklifListesi() {
   const toplamTutar = useMemo(() => filtered.reduce((sum, r) => sum + parseTutar(r.Tutar ?? ""), 0), [filtered]);
 
   const sil = (rowId: string) => store?.deleteExtraRow(TEKLIF_LISTESI_STORE_KEY, rowId, seed);
+
+  const { ayar: waAyar, firma: waFirma } = useWhatsApp();
+  /** Teklifi müşterinin cep telefonuna WhatsApp mesajı olarak hazırlar. */
+  const whatsappGonder = (r: Record<string, string>, veri: TeklifVerisi) => {
+    const cari = (store?.getExtraRows(CARI_STORE_KEY, []) ?? []).find((c) => c["Cari Ünvan"] === veri.musteri.unvan);
+    const gsm = [cari?.GSM, veri.musteri.telefon, cari?.Telefon].find((t) => t && t !== "—") ?? "";
+    const vade = new Date(veri.vadeTarihi);
+    waAc(
+      gsm,
+      sablonDoldur(waAyar.teklifSablonu, {
+        cari: veri.musteri.yetkili || veri.musteri.unvan,
+        firma: veri.veren?.unvan || waFirma,
+        teklifNo: veri.teklifNo,
+        tutar: r.Tutar,
+        gecerlilik: Number.isNaN(vade.getTime()) ? "" : vade.toLocaleDateString("tr-TR"),
+      }),
+    );
+    if (!gsm) store?.pushToast("Müşterinin telefonu kayıtlı değil; WhatsApp'ta kişiyi siz seçin.", "info");
+  };
 
   const onayModalRow = rows.find((r) => r.__rowId === onayModalRowId) ?? null;
 
@@ -236,6 +257,15 @@ export function TeklifListesi() {
                               >
                                 <FileText size={12} />
                                 PDF
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => whatsappGonder(r, veri)}
+                                aria-label="WhatsApp ile gönder"
+                                title="WhatsApp ile gönder (PDF'i indirip sohbete ekleyebilirsiniz)"
+                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#15803D] hover:bg-[#DCFCE7]"
+                              >
+                                <MessageCircle size={14} />
                               </button>
                               <button
                                 type="button"
