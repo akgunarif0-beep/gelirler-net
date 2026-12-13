@@ -21,17 +21,60 @@ const GIDER_LISTESI_COLUMNS = [
   { key: "Kategori", label: "Kategori" },
 ];
 
+const DURUM_FILTRELERI = ["Tümü", "Ödenecek", "Gecikmiş", "Ödendi"] as const;
+
+/** "Ödenecek" bir giderin ödeme tarihi geçtiyse "Gecikmiş" sayılır. */
+function giderDurumu(r: Record<string, string>): "Ödendi" | "Ödenecek" | "Gecikmiş" {
+  if (r.Ödeme === "Ödendi") return "Ödendi";
+  const m = /^(\d{2})\.(\d{2})\.(\d{4})/.exec(r["Ödeme Tarihi"] ?? "");
+  if (m) {
+    const vade = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+    const bugun = new Date();
+    bugun.setHours(0, 0, 0, 0);
+    if (vade < bugun) return "Gecikmiş";
+  }
+  return "Ödenecek";
+}
+
 export function GiderListesi() {
   const store = useMukellefStore();
   const seed = useMemo(() => SEED_GIDERLER, []);
   const rows = store?.getExtraRows(GIDER_LISTESI_STORE_KEY, seed) ?? seed;
   const [query, setQuery] = useState("");
+  const [durumFiltre, setDurumFiltre] = useState<(typeof DURUM_FILTRELERI)[number]>("Tümü");
 
   const filtered = useMemo(() => {
-    if (!query.trim()) return rows;
     const q = query.trim().toLowerCase();
-    return rows.filter((r) => (r["Fiş No"] ?? "").toLowerCase().includes(q) || (r["Açıklama"] ?? "").toLowerCase().includes(q));
-  }, [rows, query]);
+    return rows.filter((r) => {
+      if (durumFiltre !== "Tümü" && giderDurumu(r) !== durumFiltre) return false;
+      if (!q) return true;
+      return (
+        (r["Fiş No"] ?? "").toLowerCase().includes(q) ||
+        (r["Açıklama"] ?? "").toLowerCase().includes(q) ||
+        (r.Cari ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [rows, query, durumFiltre]);
+
+  const sayilar = useMemo(() => {
+    const m: Record<string, number> = { Tümü: rows.length, Ödenecek: 0, Gecikmiş: 0, Ödendi: 0 };
+    for (const r of rows) m[giderDurumu(r)]++;
+    return m;
+  }, [rows]);
+
+  /** Ödendi ↔ Ödenecek; bakiye ve ödeme tarihi birlikte güncellenir. */
+  const durumDegistir = (r: Record<string, string>) => {
+    const odendi = r.Ödeme === "Ödendi";
+    store?.updateExtraRow(
+      GIDER_LISTESI_STORE_KEY,
+      r.__rowId,
+      odendi
+        ? { Ödeme: "Ödenecek", Bakiye: r.Tutar }
+        : { Ödeme: "Ödendi", Bakiye: "0,00 ₺", "Ödeme Tarihi": new Date().toLocaleDateString("tr-TR") },
+      seed,
+    );
+    store?.pushToast(odendi ? "Gider ödenecek olarak işaretlendi." : "Gider ödendi olarak işaretlendi.", "success");
+  };
 
   const sil = (rowId: string) => store?.deleteExtraRow(GIDER_LISTESI_STORE_KEY, rowId, seed);
 
@@ -59,7 +102,7 @@ export function GiderListesi() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Fiş No veya Gider Açıklaması"
+            placeholder="Fiş No, cari veya gider açıklaması"
             className="w-full rounded-lg border border-border bg-background py-2 pl-8 pr-3 text-sm outline-none focus:border-primary"
           />
         </div>
@@ -72,6 +115,25 @@ export function GiderListesi() {
         >
           <FileDown size={16} />
         </button>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5 px-5">
+        {DURUM_FILTRELERI.map((d) => (
+          <button
+            key={d}
+            type="button"
+            onClick={() => setDurumFiltre(d)}
+            className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+              durumFiltre === d
+                ? d === "Gecikmiş"
+                  ? "border-destructive bg-destructive-bg text-destructive-text"
+                  : "border-primary bg-primary/10 text-primary"
+                : "border-border text-muted-text hover:border-primary hover:text-foreground"
+            }`}
+          >
+            {d} <span className="font-normal">({sayilar[d] ?? 0})</span>
+          </button>
+        ))}
       </div>
 
       <div className="flex flex-col divide-y divide-border">
@@ -101,7 +163,15 @@ export function GiderListesi() {
                   </span>
                   <span className="text-[11px] text-muted-text">Ödeme Tarihi: {r["Ödeme Tarihi"]}</span>
                 </div>
-                <Badge tone={r.Ödeme === "Ödendi" ? "success" : "warning"}>{r.Ödeme}</Badge>
+                <button
+                  type="button"
+                  onClick={() => durumDegistir(r)}
+                  title={r.Ödeme === "Ödendi" ? "Ödenecek olarak işaretle" : "Ödendi olarak işaretle"}
+                >
+                  <Badge tone={giderDurumu(r) === "Ödendi" ? "success" : giderDurumu(r) === "Gecikmiş" ? "destructive" : "warning"}>
+                    {giderDurumu(r)}
+                  </Badge>
+                </button>
                 <button
                   type="button"
                   onClick={() => sil(r.__rowId)}

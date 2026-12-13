@@ -46,6 +46,8 @@ import { STOK_LISTESI_STORE_KEY, buildSeedStokRows } from "@/app/mukellef/_compo
 import { STOK_HAREKETLERI_STORE_KEY } from "@/app/mukellef/_components/stok/DepoHareketleri";
 import { KATEGORILI_FATURA_MODULLERI } from "@/app/mukellef/_components/stok/Kategoriler";
 import { KategoriSecici } from "./KategoriSecici";
+import { OdemeDurumuSecici, tutarCoz, type OdemeSecimi } from "./OdemeDurumuSecici";
+import { bugunIso, odemeEtiketi, odemeYonu } from "@/lib/odeme-durumu";
 
 /** Formun "Diğer Bilgiler" sekmesindeki cari seçim alanları — seçenekler kullanıcının carilerinden gelir. */
 const CARI_ALANLARI = new Set(["musteri", "musteriTedarikci"]);
@@ -171,6 +173,8 @@ export function DocumentCreateForm({
   const [grupKodu, setGrupKodu] = useState("");
   const [ozelKod, setOzelKod] = useState("");
   const [kategori, setKategori] = useState("");
+  const odemeYon = odemeYonu(config.key);
+  const [odeme, setOdeme] = useState<OdemeSecimi>(() => ({ kod: "bekliyor", odenen: "", tarih: bugunIso() }));
   const [notlar, setNotlar] = useState("");
 
   // "KDV"nin yanındaki Özel Vergi alanı için hızlı tanım ekleme modalı —
@@ -572,6 +576,15 @@ export function DocumentCreateForm({
     row.__vade = fields.vadeTarihi || "";
     row.__proje = fields.projeKodu || "";
     if (kategoriTuru && kategori) row.__kategori = kategori;
+    if (odemeYon) {
+      const odenenTutar = tutarCoz(odeme.odenen);
+      // Kısmi tutar toplamı karşılıyorsa belge tamamen ödenmiş sayılır.
+      const kod = odeme.kod === "kismi" && odenenTutar >= totals.genelToplam ? "tam" : odeme.kod === "kismi" && odenenTutar <= 0 ? "bekliyor" : odeme.kod;
+      row.__odeme = kod;
+      row.__odenen = kod === "kismi" ? String(odenenTutar) : kod === "tam" ? String(totals.genelToplam) : "0";
+      row.__odemeTarihi = kod === "bekliyor" ? "" : odeme.tarih;
+      row.odemeDurumu = odemeEtiketi(kod, odemeYon);
+    }
     row.__kdvDagilimi = JSON.stringify(kdvDagilimi);
     return row;
   };
@@ -583,6 +596,7 @@ export function DocumentCreateForm({
     setItems([makeEmptyItem()]);
     setGrupKodu("");
     setKategori("");
+    setOdeme({ kod: "bekliyor", odenen: "", tarih: bugunIso() });
     setOzelKod("");
     setNotlar("");
     setActiveTab(form.tabs[0].key);
@@ -1120,6 +1134,21 @@ export function DocumentCreateForm({
           <h3 className="mb-1 text-sm font-bold text-foreground">{config.docNoun} Detay Bilgileri</h3>
           <p className="mb-4 text-xs text-muted-text">{config.docNoun} detay bilgilerini düzenleyebilirsiniz.</p>
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            {odemeYon ? (
+              <div className="col-span-full flex flex-col gap-1.5 text-sm">
+                <span className="font-medium text-foreground">{odemeYon === "tahsilat" ? "Tahsilat Durumu" : "Ödeme Durumu"}</span>
+                <OdemeDurumuSecici
+                  yon={odemeYon}
+                  deger={odeme}
+                  onChange={setOdeme}
+                  toplam={totals.genelToplam}
+                  paraBirimi={currency}
+                />
+                <span className="text-[11px] text-muted-text">
+                  Vade tarihi geçen ve {odemeYon === "tahsilat" ? "tahsil edilmeyen" : "ödenmeyen"} faturalar listede otomatik &quot;Gecikmiş&quot; görünür.
+                </span>
+              </div>
+            ) : null}
             {kategoriTuru ? (
               <label className="col-span-full flex flex-col gap-1.5 text-sm">
                 <span className="font-medium text-foreground">{kategoriTuru} Kategorisi</span>

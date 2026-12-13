@@ -26,7 +26,9 @@ import {
 import { PageHeading } from "@/components/ui/Card";
 import { SubNavTabs } from "@/components/ui/SubNavTabs";
 import { Modal } from "@/components/ui/Modal";
-import { StatusBadge } from "@/components/ui/Badge";
+import { Badge, StatusBadge } from "@/components/ui/Badge";
+import { OdemeDurumuSecici, tutarCoz, type OdemeSecimi } from "./OdemeDurumuSecici";
+import { GECIKMIS, bugunIso, odemeDurumu, odemeEtiketi, odemeFiltreSecenekleri, odemeTonu, odemeYonu } from "@/lib/odeme-durumu";
 import { downloadCsv, cn } from "@/lib/utils";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { buildDocRows, type DocumentModuleConfig } from "@/lib/document-modules";
@@ -35,6 +37,7 @@ import { GelenFaturaKabulPaneli } from "@/app/mukellef/_components/e-faturalar/G
 import { GelenIrsaliyeKabulPaneli } from "@/app/mukellef/_components/e-irsaliyeler/GelenIrsaliyeKabulPaneli";
 
 const PAGE_SIZE_OPTIONS = [5, 10, 25, 50];
+const tlKisa = (n: number) => n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function parseDdMmYyyy(value: string): Date | null {
   const m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(value ?? "");
@@ -71,10 +74,67 @@ export function DocumentListPage({
   tabs: { slug: string; label: string }[];
 }) {
   const store = useMukellefStore();
-  const rows = useMemo(
+  const odemeYon = odemeYonu(config.key);
+  const hamRows = useMemo(
     () => store?.getDocumentRows(config.key) ?? buildDocRows(config.key, config.listColumns),
     [store, config],
   );
+  // Ödeme/tahsilat durumu her gösterimde yeniden hesaplanır (vadesi geçenler "Gecikmiş").
+  const rows = useMemo<Record<string, string>[]>(
+    () => (odemeYon ? hamRows.map((r) => ({ ...r, odemeDurumu: odemeDurumu(r, odemeYon).etiket })) : hamRows),
+    [hamRows, odemeYon],
+  );
+  const listColumns = useMemo(() => {
+    if (!odemeYon) return config.listColumns;
+    const kolon = { key: "odemeDurumu", label: odemeYon === "tahsilat" ? "Tahsilat Durumu" : "Ödeme Durumu" };
+    const i = config.listColumns.findIndex((c) => c.key === "vadeTarihi");
+    const kopya = [...config.listColumns];
+    kopya.splice(i >= 0 ? i : kopya.length, 0, kolon);
+    return kopya;
+  }, [config.listColumns, odemeYon]);
+  const odemeOzeti = useMemo(() => {
+    if (!odemeYon) return null;
+    let bekleyen = 0;
+    let geciken = 0;
+    let gecikenAdet = 0;
+    for (const r of hamRows) {
+      const d = odemeDurumu(r, odemeYon);
+      // Döviz faturalarında kalan tutar TL karşılığıyla toplanır.
+      const kur = r.__doviz && r.__doviz !== "TRY" ? Number(r.__kur) || 1 : 1;
+      bekleyen += d.kalan * kur;
+      if (d.gecikmis) {
+        geciken += d.kalan * kur;
+        gecikenAdet++;
+      }
+    }
+    return { bekleyen, geciken, gecikenAdet };
+  }, [hamRows, odemeYon]);
+  const [odemeSatiri, setOdemeSatiri] = useState<Record<string, string> | null>(null);
+  const [odemeTaslak, setOdemeTaslak] = useState<OdemeSecimi>({ kod: "bekliyor", odenen: "", tarih: bugunIso() });
+  const odemeAc = (r: Record<string, string>) => {
+    if (!odemeYon) return;
+    const d = odemeDurumu(r, odemeYon);
+    setOdemeSatiri(r);
+    setOdemeTaslak({
+      kod: d.kod,
+      odenen: d.kod === "kismi" ? String(d.odenen).replace(".", ",") : "",
+      tarih: r.__odemeTarihi || bugunIso(),
+    });
+  };
+  const odemeKaydet = () => {
+    if (!odemeSatiri || !odemeYon || !store) return;
+    const toplam = Number(odemeSatiri.__toplam) || 0;
+    const tutar = tutarCoz(odemeTaslak.odenen);
+    const kod = odemeTaslak.kod === "kismi" && toplam > 0 && tutar >= toplam ? "tam" : odemeTaslak.kod === "kismi" && tutar <= 0 ? "bekliyor" : odemeTaslak.kod;
+    store.updateDocumentRow(config.key, odemeSatiri.__rowId, {
+      __odeme: kod,
+      __odenen: kod === "kismi" ? String(tutar) : kod === "tam" ? String(toplam) : "0",
+      __odemeTarihi: kod === "bekliyor" ? "" : odemeTaslak.tarih,
+      odemeDurumu: odemeEtiketi(kod, odemeYon),
+    });
+    store.pushToast(`${odemeSatiri.faturaNo ?? "Belge"}: ${odemeEtiketi(kod, odemeYon)}`, "success");
+    setOdemeSatiri(null);
+  };
 
   const [query, setQuery] = useState("");
   const [filterValues, setFilterValues] = useState<Record<string, string>>({});
@@ -88,9 +148,27 @@ export function DocumentListPage({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [viewRow, setViewRow] = useState<Record<string, string> | null>(null);
 
-  const visibleColumns = config.listColumns.filter((c) => !hiddenCols.has(c.key));
+  const visibleColumns = listColumns.filter((c) => !hiddenCols.has(c.key));
   const dateFilter = config.filters.find((f) => f.type === "date-range");
-  const selectFilters = config.filters.filter((f) => f.type === "select");
+  const selectFilters = useMemo(() => {
+    const liste = config.filters
+      .filter((f) => f.type === "select")
+      .map((f) =>
+        // Cari filtresi örnek isimler yerine listedeki gerçek cari adlarından oluşur.
+        f.key === "musteri" || f.key === "musteriTedarikci"
+          ? { ...f, options: [...new Set(hamRows.map((r) => r[f.key]).filter((v) => v && v !== "—"))].sort((a, b) => a.localeCompare(b, "tr")) }
+          : f,
+      );
+    if (odemeYon) {
+      liste.unshift({
+        key: "odemeDurumu",
+        label: odemeYon === "tahsilat" ? "Tahsilat Durumu" : "Ödeme Durumu",
+        type: "select",
+        options: odemeFiltreSecenekleri(odemeYon),
+      });
+    }
+    return liste;
+  }, [config.filters, hamRows, odemeYon]);
 
   const baglantiAktif = store?.eFaturaEntegrator?.aktif ?? false;
   const baglantiSaglayici = store?.eFaturaEntegrator?.saglayici ?? "";
@@ -195,7 +273,7 @@ export function DocumentListPage({
     if (selectedRows.length === 0) return;
     downloadBelgelerPdf(
       selectedRows,
-      config.listColumns,
+      listColumns,
       `${config.docNoun} — Toplu İndirme`,
       `${itemSlug}-toplu-${Date.now()}.pdf`,
     );
@@ -204,7 +282,7 @@ export function DocumentListPage({
 
   const topluYazdir = () => {
     if (selectedRows.length === 0) return;
-    printBelgelerPdf(selectedRows, config.listColumns, `${config.docNoun} — Toplu Yazdırma`);
+    printBelgelerPdf(selectedRows, listColumns, `${config.docNoun} — Toplu Yazdırma`);
     store?.pushToast(`${selectedRows.length} belge yazdırmaya gönderildi.`, "info");
   };
 
@@ -282,6 +360,41 @@ export function DocumentListPage({
         <p className="rounded-lg bg-warning-bg-strong px-3 py-2 text-xs font-medium text-warning-text">
           {config.integrationNote}
         </p>
+      ) : null}
+
+      {odemeOzeti && odemeYon && hamRows.length ? (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <button
+            type="button"
+            onClick={() => {
+              setFilterValues((p) => ({ ...p, odemeDurumu: "" }));
+              setPage(1);
+            }}
+            className="rounded-lg border border-border bg-card px-3 py-1.5 text-left hover:border-primary"
+          >
+            <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-text">
+              {odemeYon === "tahsilat" ? "Tahsil edilecek" : "Ödenecek"}
+            </span>
+            <span className="font-bold tabular-nums text-foreground">₺{tlKisa(odemeOzeti.bekleyen)}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setFilterValues((p) => ({ ...p, odemeDurumu: GECIKMIS }));
+              setPage(1);
+            }}
+            className={cn(
+              "rounded-lg border bg-card px-3 py-1.5 text-left",
+              odemeOzeti.gecikenAdet ? "border-destructive/40 hover:border-destructive" : "border-border hover:border-primary",
+            )}
+          >
+            <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-text">Gecikmiş ({odemeOzeti.gecikenAdet})</span>
+            <span className={cn("font-bold tabular-nums", odemeOzeti.gecikenAdet ? "text-destructive-text" : "text-foreground")}>
+              ₺{tlKisa(odemeOzeti.geciken)}
+            </span>
+          </button>
+          <span className="text-[11px] text-muted-text">Durumu değiştirmek için listedeki rozete tıklayın.</span>
+        </div>
       ) : null}
 
       {/* Search + filter chips + column picker */}
@@ -430,7 +543,7 @@ export function DocumentListPage({
             <>
               <div className="fixed inset-0 z-[95]" onClick={() => setOpenPopover(null)} />
               <div className="absolute right-0 top-[calc(100%+6px)] z-[96] max-h-[280px] w-[220px] overflow-y-auto rounded-xl border border-border bg-card p-2 shadow-[0_18px_40px_-18px_rgba(15,23,42,0.35)]">
-                {config.listColumns.map((c) => (
+                {listColumns.map((c) => (
                   <label
                     key={c.key}
                     className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted-bg"
@@ -564,6 +677,26 @@ export function DocumentListPage({
                   {visibleColumns.map((col) => {
                     const value = row[col.key] ?? "—";
                     const isStatus = /durum$/i.test(col.key) && col.key !== "muhasebelesmeDurumu";
+                    if (col.key === "odemeDurumu" && odemeYon) {
+                      const d = odemeDurumu(row, odemeYon);
+                      return (
+                        <td key={col.key} className="whitespace-nowrap px-4 py-2.5">
+                          <button
+                            type="button"
+                            onClick={() => odemeAc(row)}
+                            title="Ödeme durumunu değiştir"
+                            className="flex flex-col items-start gap-0.5 text-left"
+                          >
+                            <Badge tone={odemeTonu(d)}>{d.etiket}</Badge>
+                            {d.gecikmis ? (
+                              <span className="text-[10px] text-destructive-text">{d.gecikmeGun} gün · kalan {tlKisa(d.kalan)}</span>
+                            ) : d.kod === "kismi" ? (
+                              <span className="text-[10px] text-muted-text">kalan {tlKisa(d.kalan)}</span>
+                            ) : null}
+                          </button>
+                        </td>
+                      );
+                    }
                     return (
                       <td key={col.key} className="whitespace-nowrap px-4 py-2.5 text-foreground">
                         {isStatus ? <StatusBadge status={value} /> : value}
@@ -661,6 +794,42 @@ export function DocumentListPage({
         </div>
       </div>
 
+      {odemeSatiri && odemeYon ? (
+        <Modal
+          title={`${odemeYon === "tahsilat" ? "Tahsilat" : "Ödeme"} Durumu — ${odemeSatiri.faturaNo ?? ""}`}
+          onClose={() => setOdemeSatiri(null)}
+        >
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap justify-between gap-2 rounded-lg bg-muted-bg px-3 py-2 text-xs text-muted-text">
+              <span>{odemeSatiri.musteri ?? odemeSatiri.musteriTedarikci ?? ""}</span>
+              <span>
+                Tutar: <b className="text-foreground">{odemeSatiri.tutar ?? "—"}</b>
+                {odemeSatiri.vadeTarihi && odemeSatiri.vadeTarihi !== "—" ? ` · Vade: ${odemeSatiri.vadeTarihi}` : ""}
+              </span>
+            </div>
+            <OdemeDurumuSecici
+              yon={odemeYon}
+              deger={odemeTaslak}
+              onChange={setOdemeTaslak}
+              toplam={Number(odemeSatiri.__toplam) || 0}
+              paraBirimi={odemeSatiri.__doviz || "TRY"}
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setOdemeSatiri(null)}
+                className="rounded-lg border border-border px-3.5 py-2 text-xs font-semibold text-foreground/80 hover:border-primary"
+              >
+                Vazgeç
+              </button>
+              <button type="button" onClick={odemeKaydet} className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-[#1B3696]">
+                Kaydet
+              </button>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
+
       {viewRow ? (
         <Modal
           title="Kayıt Detayı"
@@ -669,7 +838,7 @@ export function DocumentListPage({
         >
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2.5">
-              {config.listColumns.map((col) => (
+              {listColumns.map((col) => (
                 <div
                   key={col.key}
                   className="flex items-center justify-between gap-4 border-b border-border pb-2 text-sm last:border-0"
@@ -683,7 +852,7 @@ export function DocumentListPage({
               <button
                 type="button"
                 onClick={() => {
-                  viewBelgeAsPdf(viewRow, config.listColumns, `${config.docNoun} — ${viewRow.faturaNo ?? viewRow.__rowId}`);
+                  viewBelgeAsPdf(viewRow, listColumns, `${config.docNoun} — ${viewRow.faturaNo ?? viewRow.__rowId}`);
                   store?.pushToast("PDF yeni sekmede açıldı.", "info");
                 }}
                 className="flex items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground/80 transition-colors hover:border-primary hover:text-primary"
