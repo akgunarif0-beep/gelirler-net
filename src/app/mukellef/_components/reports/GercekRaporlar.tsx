@@ -67,7 +67,7 @@ const SATIS_IADE_MODULLERI = ["giderler/satis-iade-faturalari"];
 const ALIS_MODULLERI = ["giderler/alis-faturalari"];
 const ALIS_IADE_MODULLERI = ["gelirler/alis-iade-faturalari"];
 
-function faturaOku(r: Record<string, string>): FaturaKaydi {
+export function faturaOku(r: Record<string, string>): FaturaKaydi {
   const kur = Number(r.__kur) || 1;
   const doviz = r.__doviz || r.dovizCinsi || r.dovizKodu || "TRY";
   const carp = doviz === "TRY" ? 1 : kur;

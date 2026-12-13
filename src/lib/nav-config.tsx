@@ -293,6 +293,7 @@ export const MUKELLEF_NAV: PanelConfig = {
         { label: "Gider Listesi", slug: "gider-listesi" },
         { label: "Tedarik Gideri Ekle", slug: "tedarik-gideri-ekle" },
         { label: "Tedarik Gideri Listesi", slug: "tedarik-gideri-listesi" },
+        { label: "Gider Kategorileri", slug: "gider-kategorileri" },
       ],
     },
     {
@@ -301,6 +302,7 @@ export const MUKELLEF_NAV: PanelConfig = {
       icon: Landmark,
       items: [
         { label: "Kasa ve Bankalar", slug: "kasa-ve-bankalar" },
+        { label: "Banka Borçları", slug: "banka-borclari" },
         { label: "Banka Entegrasyonları", slug: "banka-entegrasyonlari" },
         { label: "Sanal Pos Entegrasyonları", slug: "sanal-pos-entegrasyonlari" },
       ],
@@ -356,6 +358,7 @@ export const MUKELLEF_NAV: PanelConfig = {
         { label: "KDV Raporu", slug: "kdv-raporu" },
         { label: "Proje Raporu", slug: "proje-raporu" },
         { label: "Cari Yaşlandırma Raporu", slug: "cari-yaslandirma-raporu" },
+        { label: "Gelir-Gider Raporu", slug: "gelir-gider-raporu" },
       ],
     },
     {

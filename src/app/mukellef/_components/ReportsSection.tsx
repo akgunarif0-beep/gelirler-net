@@ -10,6 +10,7 @@ import { SiparisHareketRaporu } from "./reports/SiparisHareketRaporu";
 import { KdvRaporu } from "./reports/KdvRaporu";
 import { ProjeRaporu } from "./reports/ProjeRaporu";
 import { CariYaslandirmaRaporu } from "./reports/CariYaslandirmaRaporu";
+import { GelirGiderRaporu } from "./reports/GelirGiderRaporu";
 
 const TABS = [
   { slug: "kasa-banka-raporu", label: "Kasa Banka Raporu" },
@@ -20,6 +21,7 @@ const TABS = [
   { slug: "kdv-raporu", label: "KDV Raporu" },
   { slug: "proje-raporu", label: "Proje Raporu" },
   { slug: "cari-yaslandirma-raporu", label: "Cari Yaşlandırma Raporu" },
+  { slug: "gelir-gider-raporu", label: "Gelir-Gider Raporu" },
 ];
 
 const SUBTITLES: Record<string, string> = {
@@ -31,6 +33,7 @@ const SUBTITLES: Record<string, string> = {
   "kdv-raporu": "Dönemsel hesaplanan ve indirilecek KDV özeti.",
   "proje-raporu": "Seçili proje kapsamındaki tüm modüllerin özeti.",
   "cari-yaslandirma-raporu": "Cari bakiyelerin vade aralığına göre yaşlandırılması.",
+  "gelir-gider-raporu": "Kategori bazında gelir ve gider, kredi faizleri, aylık kâr/zarar ve kredi sonrası nakit dengesi.",
 };
 
 export function ReportsSection({ activeSlug = "kasa-banka-raporu" }: { activeSlug?: string }) {
@@ -53,6 +56,8 @@ export function ReportsSection({ activeSlug = "kasa-banka-raporu" }: { activeSlu
         <KdvRaporu />
       ) : activeSlug === "proje-raporu" ? (
         <ProjeRaporu />
+      ) : activeSlug === "gelir-gider-raporu" ? (
+        <GelirGiderRaporu />
       ) : activeSlug === "cari-yaslandirma-raporu" ? (
         <CariYaslandirmaRaporu />
       ) : (

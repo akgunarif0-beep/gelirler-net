@@ -44,6 +44,8 @@ import { isnetIrsaliyeGonder } from "@/lib/isnet-eirsaliye-servisi";
 import { karttanOku } from "@/lib/urun-karti";
 import { STOK_LISTESI_STORE_KEY, buildSeedStokRows } from "@/app/mukellef/_components/stok/StokKartiEkle";
 import { STOK_HAREKETLERI_STORE_KEY } from "@/app/mukellef/_components/stok/DepoHareketleri";
+import { KATEGORILI_FATURA_MODULLERI } from "@/app/mukellef/_components/stok/Kategoriler";
+import { KategoriSecici } from "./KategoriSecici";
 
 /** Formun "Diğer Bilgiler" sekmesindeki cari seçim alanları — seçenekler kullanıcının carilerinden gelir. */
 const CARI_ALANLARI = new Set(["musteri", "musteriTedarikci"]);
@@ -167,6 +169,7 @@ export function DocumentCreateForm({
   const [autoCalc, setAutoCalc] = useState(true);
   const [grupKodu, setGrupKodu] = useState("");
   const [ozelKod, setOzelKod] = useState("");
+  const [kategori, setKategori] = useState("");
   const [notlar, setNotlar] = useState("");
 
   // "KDV"nin yanındaki Özel Vergi alanı için hızlı tanım ekleme modalı —
@@ -181,6 +184,11 @@ export function DocumentCreateForm({
   );
 
   const isBuying = form.party.fieldLabel === "Tedarikçi";
+  const kategoriTuru = KATEGORILI_FATURA_MODULLERI.Gelir.includes(config.key)
+    ? ("Gelir" as const)
+    : KATEGORILI_FATURA_MODULLERI.Gider.includes(config.key)
+      ? ("Gider" as const)
+      : null;
 
   // Ürün/Hizmet kartları (Stok > Stok Kartları ile aynı kaynak).
   const stokSeed = useMemo(() => buildSeedStokRows(), []);
@@ -544,6 +552,7 @@ export function DocumentCreateForm({
     row.__tarih = (fields.faturaTarihi || fields.belgeTarihi || nowLocal()).slice(0, 10);
     row.__vade = fields.vadeTarihi || "";
     row.__proje = fields.projeKodu || "";
+    if (kategoriTuru && kategori) row.__kategori = kategori;
     row.__kdvDagilimi = JSON.stringify(kdvDagilimi);
     return row;
   };
@@ -554,6 +563,7 @@ export function DocumentCreateForm({
     setPartyType(form.party.radioOptions[0]);
     setItems([makeEmptyItem()]);
     setGrupKodu("");
+    setKategori("");
     setOzelKod("");
     setNotlar("");
     setActiveTab(form.tabs[0].key);
@@ -1067,6 +1077,19 @@ export function DocumentCreateForm({
           <h3 className="mb-1 text-sm font-bold text-foreground">{config.docNoun} Detay Bilgileri</h3>
           <p className="mb-4 text-xs text-muted-text">{config.docNoun} detay bilgilerini düzenleyebilirsiniz.</p>
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            {kategoriTuru ? (
+              <label className="col-span-full flex flex-col gap-1.5 text-sm">
+                <span className="font-medium text-foreground">{kategoriTuru} Kategorisi</span>
+                <KategoriSecici
+                  tur={kategoriTuru}
+                  value={kategori}
+                  onChange={setKategori}
+                  bosEtiket="Kategori seçin (boşsa Kategorisiz)"
+                  className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+                />
+                <span className="text-[11px] text-muted-text">Raporlar &gt; Gelir-Gider Raporu bu kategoriye göre gruplar.</span>
+              </label>
+            ) : null}
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="font-medium text-foreground">Grup Kodu</span>
               <select

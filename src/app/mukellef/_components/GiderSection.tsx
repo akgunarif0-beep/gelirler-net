@@ -7,6 +7,7 @@ import { GiderListesi } from "./gider/GiderListesi";
 import { TedarikGideriEkle } from "./gider/TedarikGideriEkle";
 import { TedarikGideriListesi } from "./gider/TedarikGideriListesi";
 import { TopluGiderGirisi } from "./gider/TopluGiderGirisi";
+import { Kategoriler } from "./stok/Kategoriler";
 
 const TABS = [
   { slug: "gider-ekle", label: "Gider Ekle" },
@@ -14,6 +15,7 @@ const TABS = [
   { slug: "gider-listesi", label: "Gider Listesi" },
   { slug: "tedarik-gideri-ekle", label: "Tedarik Gideri Ekle" },
   { slug: "tedarik-gideri-listesi", label: "Tedarik Gideri Listesi" },
+  { slug: "gider-kategorileri", label: "Gider Kategorileri" },
 ];
 
 const SUBTITLES: Record<string, string> = {
@@ -22,6 +24,7 @@ const SUBTITLES: Record<string, string> = {
   "gider-listesi": "Kaydettiğiniz tüm giderlerin dökümü.",
   "tedarik-gideri-ekle": "Nakliye, gümrük ve sigorta gibi mal maliyetine eklenecek giderleri alış faturalarına dağıtın.",
   "tedarik-gideri-listesi": "Alış faturalarına dağıtılmış tedarik giderlerinin listesi.",
+  "gider-kategorileri": "Gider kategori ağacı: Gelir-Gider raporu giderleri bu kategorilere göre gruplar.",
 };
 
 export function GiderSection({ activeSlug = "gider-ekle" }: { activeSlug?: string }) {
@@ -38,6 +41,8 @@ export function GiderSection({ activeSlug = "gider-ekle" }: { activeSlug?: strin
         <TedarikGideriEkle />
       ) : activeSlug === "tedarik-gideri-listesi" ? (
         <TedarikGideriListesi />
+      ) : activeSlug === "gider-kategorileri" ? (
+        <Kategoriler varsayilanTur="Gider" />
       ) : (
         <GiderEkle />
       )}

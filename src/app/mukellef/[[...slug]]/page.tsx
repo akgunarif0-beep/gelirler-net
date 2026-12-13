@@ -81,6 +81,7 @@ export default async function MukellefPage({
           "kdv-raporu",
           "proje-raporu",
           "cari-yaslandirma-raporu",
+          "gelir-gider-raporu",
         ]);
         if (!validRaporSlugs.has(item)) notFound();
       }
@@ -128,13 +129,14 @@ export default async function MukellefPage({
           "gider-listesi",
           "tedarik-gideri-ekle",
           "tedarik-gideri-listesi",
+          "gider-kategorileri",
         ]);
         if (!validGiderSlugs.has(item)) notFound();
       }
       return <GiderSection activeSlug={item ?? "gider-ekle"} />;
     case "nakit":
       if (item) {
-        const validNakitSlugs = new Set(["kasa-ve-bankalar", "banka-entegrasyonlari", "sanal-pos-entegrasyonlari"]);
+        const validNakitSlugs = new Set(["kasa-ve-bankalar", "banka-borclari", "banka-entegrasyonlari", "sanal-pos-entegrasyonlari"]);
         if (!validNakitSlugs.has(item)) notFound();
       }
       return <NakitSection activeSlug={item ?? "kasa-ve-bankalar"} />;

@@ -77,7 +77,9 @@ export function GelenFaturaKabulPaneli({
         Tutar: `${tutar.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺`,
         Bakiye: `${tutar.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺`,
         "Ödeme Tarihi": bugunTr(),
-        Kategori: "E-Fatura",
+        // Kategori Gider Listesi'nden atanır; KDV, Gelir-Gider raporunda giderden ayrılır.
+        Kategori: "—",
+        "KDV Tutarı": row.kdvTutari && row.kdvTutari !== "—" ? row.kdvTutari : "—",
       },
       SEED_GIDERLER,
     );

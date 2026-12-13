@@ -5,6 +5,7 @@ import Link from "next/link";
 import { FileDown, Plus, Search, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+import { KategoriSecici } from "@/components/panel/KategoriSecici";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { downloadCsv } from "@/lib/utils";
 import { GIDER_LISTESI_STORE_KEY, SEED_GIDERLER } from "./GiderEkle";
@@ -17,6 +18,7 @@ const GIDER_LISTESI_COLUMNS = [
   { key: "Ödeme", label: "Ödeme" },
   { key: "Tutar", label: "Tutar" },
   { key: "Bakiye", label: "Bakiye" },
+  { key: "Kategori", label: "Kategori" },
 ];
 
 export function GiderListesi() {
@@ -83,6 +85,13 @@ export function GiderListesi() {
                 <span className="text-sm font-medium text-foreground">{r.Cari}</span>
                 <span className="text-xs text-muted-text">{r["Açıklama"]}</span>
                 <span className="text-[11px] text-muted-text">Fiş No: {r["Fiş No"]}</span>
+                <KategoriSecici
+                  tur="Gider"
+                  value={r.Kategori && r.Kategori !== "—" ? r.Kategori : ""}
+                  onChange={(v) => store?.updateExtraRow(GIDER_LISTESI_STORE_KEY, r.__rowId, { Kategori: v || "—" }, seed)}
+                  bosEtiket="Kategori atanmamış"
+                  className="mt-1 w-56 max-w-full rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground outline-none focus:border-primary"
+                />
               </div>
               <div className="flex items-center gap-4">
                 <div className="flex flex-col items-end gap-0.5">

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { ChevronRight, Receipt } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Toggle } from "@/components/ui/Toggle";
+import { KategoriSecici } from "@/components/panel/KategoriSecici";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { KATEGORILER, seedRowsFor } from "../tanimlar/Filtreler";
 import { PROJE_TANIMLARI_SEED, PROJE_TANIMLARI_STORE_KEY } from "../tanimlar/ProjeTanimlari";
@@ -45,9 +46,7 @@ function toTrDate(value: string) {
 export function GiderEkle() {
   const store = useMukellefStore();
 
-  const kategoriSeed = useMemo(() => seedRowsFor(KATEGORILER.find((k) => k.slug === "gider-faturasi")!), []);
   const etiketSeed = useMemo(() => seedRowsFor(KATEGORILER.find((k) => k.slug === "genel")!), []);
-  const kategoriRows = store?.getExtraRows("tanimlar/filtreler/gider-faturasi", kategoriSeed) ?? kategoriSeed;
   const etiketRows = store?.getExtraRows("tanimlar/filtreler/genel", etiketSeed) ?? etiketSeed;
   const projeRows = store?.getExtraRows(PROJE_TANIMLARI_STORE_KEY, PROJE_TANIMLARI_SEED) ?? PROJE_TANIMLARI_SEED;
 
@@ -87,6 +86,10 @@ export function GiderEkle() {
       store?.pushToast("Lütfen geçerli bir tutar girin.", "destructive");
       return;
     }
+    if (store?.genelAyarlar?.giderKategoriZorunlu && !kategori) {
+      store.pushToast("Gider kategorisi seçimi zorunlu (Ayarlar > Genel).", "destructive");
+      return;
+    }
     const odemeBadge = odemeDurumu;
     const bakiye = odemeDurumu === "Ödendi" ? "0,00 ₺" : `${tutarSayi.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺`;
     store?.addExtraRow(
@@ -102,6 +105,8 @@ export function GiderEkle() {
         Bakiye: bakiye,
         "Ödeme Tarihi": odemeDurumu === "Ödenecek" ? toTrDate(odenecekTarih) : "—",
         Kategori: kategori || "—",
+        Etiket: etiket || "—",
+        __proje: proje,
         "KDV Tutarı": Number(kdvTutari) > 0 ? `${Number(kdvTutari).toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺` : "—",
         __tarih: String(gideTarihi).slice(0, 10),
       },
@@ -221,14 +226,13 @@ export function GiderEkle() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="font-medium text-foreground">Kategori</span>
-              <select value={kategori} onChange={(e) => setKategori(e.target.value)} className={inputClass}>
-                <option value="">Kayıt Seçilmedi</option>
-                {kategoriRows.map((r) => (
-                  <option key={r.__rowId} value={r.Başlık}>
-                    {r.Başlık}
-                  </option>
-                ))}
-              </select>
+              <KategoriSecici
+                tur="Gider"
+                value={kategori}
+                onChange={setKategori}
+                className={inputClass}
+                bosEtiket={store?.genelAyarlar?.giderKategoriZorunlu ? "Kategori seçin *" : "Kayıt Seçilmedi"}
+              />
             </label>
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="font-medium text-foreground">Etiket</span>

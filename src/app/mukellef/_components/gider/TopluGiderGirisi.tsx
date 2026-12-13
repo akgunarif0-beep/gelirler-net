@@ -28,6 +28,7 @@ import {
   Upload,
 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
+import { KategoriSecici } from "@/components/panel/KategoriSecici";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { mukellefler } from "@/lib/mock-data";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "../tanimlar/shared";
@@ -44,6 +45,8 @@ interface KuyrukKalemi {
   tarih: string;
   kdvOran: number;
   aciklama: string;
+  /** Gider kategorisi (Gelir-Gider raporu için) */
+  kategori?: string;
   fisNo?: string;
   kdvTutari?: string;
   /** Yapay zekanın belgeden okuduğu tedarikçi adı (carilerde yoksa) */
@@ -255,6 +258,10 @@ export function TopluGiderGirisi() {
       store?.pushToast("Onaylamadan önce geçerli bir tutar girin.", "destructive");
       return;
     }
+    if (store?.genelAyarlar?.giderKategoriZorunlu && !kalem.kategori) {
+      store.pushToast("Gider kategorisi seçimi zorunlu (Ayarlar > Genel).", "destructive");
+      return;
+    }
     store?.addExtraRow(
       GIDER_LISTESI_STORE_KEY,
       {
@@ -267,7 +274,7 @@ export function TopluGiderGirisi() {
         Tutar: `${tutarSayi.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺`,
         Bakiye: `${tutarSayi.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺`,
         "Ödeme Tarihi": toTrDate(kalem.tarih),
-        Kategori: "—",
+        Kategori: kalem.kategori || "—",
         "KDV Tutarı": kdvMetni(kalem, tutarSayi),
         __tarih: kalem.tarih,
       },
@@ -279,7 +286,8 @@ export function TopluGiderGirisi() {
 
   const tumunuOnayla = () => {
     if (kuyruk.length === 0) return;
-    const gecerli = kuyruk.filter((k) => (Number(k.tutar) || 0) > 0);
+    const zorunlu = !!store?.genelAyarlar?.giderKategoriZorunlu;
+    const gecerli = kuyruk.filter((k) => (Number(k.tutar) || 0) > 0 && (!zorunlu || !!k.kategori));
     const gecersizSayisi = kuyruk.length - gecerli.length;
     for (const kalem of gecerli) {
       const tutarSayi = Number(kalem.tutar) || 0;
@@ -295,17 +303,18 @@ export function TopluGiderGirisi() {
           Tutar: `${tutarSayi.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺`,
           Bakiye: `${tutarSayi.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺`,
           "Ödeme Tarihi": toTrDate(kalem.tarih),
-          Kategori: "—",
+          Kategori: kalem.kategori || "—",
           "KDV Tutarı": kdvMetni(kalem, tutarSayi),
           __tarih: kalem.tarih,
         },
         SEED_GIDERLER,
       );
     }
-    setKuyruk((prev) => prev.filter((k) => (Number(k.tutar) || 0) <= 0));
+    const eklenenler = new Set(gecerli.map((k) => k.id));
+    setKuyruk((prev) => prev.filter((k) => !eklenenler.has(k.id)));
     store?.pushToast(
       gecersizSayisi > 0
-        ? `${gecerli.length} gider eklendi, ${gecersizSayisi} kayıt geçersiz tutar nedeniyle kuyrukta bırakıldı.`
+        ? `${gecerli.length} gider eklendi, ${gecersizSayisi} kayıt geçersiz tutar${zorunlu ? " veya eksik kategori" : ""} nedeniyle kuyrukta bırakıldı.`
         : `${gecerli.length} gider Gider Listesi'ne eklendi.`,
       gecersizSayisi > 0 ? "info" : "success",
     );
@@ -446,14 +455,25 @@ export function TopluGiderGirisi() {
                     </select>
                   </label>
                 </div>
-                <label className="flex flex-col gap-1 text-xs font-medium text-foreground">
-                  Açıklama
-                  <input
-                    value={k.aciklama}
-                    onChange={(e) => kalemGuncelle(k.id, { aciklama: e.target.value })}
-                    className={inputClass}
-                  />
-                </label>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-5">
+                  <label className="flex flex-col gap-1 text-xs font-medium text-foreground sm:col-span-3">
+                    Açıklama
+                    <input
+                      value={k.aciklama}
+                      onChange={(e) => kalemGuncelle(k.id, { aciklama: e.target.value })}
+                      className={inputClass}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-medium text-foreground sm:col-span-2">
+                    Gider Kategorisi
+                    <KategoriSecici
+                      tur="Gider"
+                      value={k.kategori ?? ""}
+                      onChange={(v) => kalemGuncelle(k.id, { kategori: v })}
+                      className={inputClass}
+                    />
+                  </label>
+                </div>
                 <div className="flex justify-end gap-2">
                   <button type="button" onClick={() => kalemSil(k.id)} className={secondaryButtonClass}>
                     <Trash2 size={13} />

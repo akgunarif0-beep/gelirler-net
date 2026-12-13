@@ -27,7 +27,7 @@ export const CARI_STORE_KEY = "musteri-tedarikci/cari-listesi";
 
 /** Demo değil başvuru verisi olan listeler (ör. GİB birim setleri): gerçek
  * hesaplarda da hazır (seed) değerleriyle başlar. */
-const REFERANS_LISTELERI = new Set(["stok/birimler"]);
+const REFERANS_LISTELERI = new Set(["stok/birimler", "tanimlar/gelir-gider-kategorileri"]);
 
 /** Formlardaki "cari seç" listeleri için (Teklif, Sipariş, Gider, Hatırlatıcı...) */
 export interface CariSecenek {
