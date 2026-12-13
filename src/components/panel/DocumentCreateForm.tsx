@@ -106,6 +106,7 @@ const STOK_YONU: Record<string, { yon: 1 | -1; tur: string }> = {
 };
 
 const YENI_OZEL_VERGI = "__yeni__";
+const BOS_SATIRLAR: Record<string, string>[] = [];
 const YENI_CARI = "__yeni_cari__";
 
 function makeEmptyItem(id?: string): LineItem {
@@ -184,6 +185,21 @@ export function DocumentCreateForm({
   );
 
   const isBuying = form.party.fieldLabel === "Tedarikçi";
+  // Yalnızca Ayarlar > E-Fatura Entegratör Ayarları'nda bağlanan entegratör gösterilir.
+  const aktifEntegrator = store?.eFaturaEntegrator?.aktif ? store.eFaturaEntegrator.saglayici : "";
+  // Bayi listesi: Kullanıcı > Bayilik Başvuruları'nda onaylanan bayiler (yoksa alan gizlenir).
+  const bayilikSatirlari = store?.getExtraRows("bayilik-basvurulari", BOS_SATIRLAR) ?? BOS_SATIRLAR;
+  const bayiler = useMemo(
+    () =>
+      [...new Set(bayilikSatirlari.filter((r) => r.Durum === "Onaylandı").map((r) => (r["Firma/Kişi"] ?? "").trim()).filter(Boolean))],
+    [bayilikSatirlari],
+  );
+  // Grup kodu: daha önce bu belge türünde kullanılan kodlar önerilir, yeni kod yazılabilir.
+  const oncekiGrupKodlari = useMemo(
+    () =>
+      [...new Set((store?.getDocumentRows(config.key) ?? []).map((r) => r.grupKodu).filter((g) => g && g !== "—" && g !== "Genel"))].slice(0, 30),
+    [store, config.key],
+  );
   const kategoriTuru = KATEGORILI_FATURA_MODULLERI.Gelir.includes(config.key)
     ? ("Gelir" as const)
     : KATEGORILI_FATURA_MODULLERI.Gider.includes(config.key)
@@ -519,7 +535,7 @@ export function DocumentCreateForm({
           row[col.key] = "Faturalaşmadı";
           break;
         case "grupKodu":
-          row[col.key] = grupKodu || "Genel";
+          row[col.key] = grupKodu.trim() || "—";
           break;
         case "ozelKod":
           row[col.key] = ozelKod.trim() || "—";
@@ -529,6 +545,9 @@ export function DocumentCreateForm({
           break;
         case "tip":
           row[col.key] = "Mal";
+          break;
+        case "entegrasyonTipi":
+          row[col.key] = aktifEntegrator || "—";
           break;
         default:
           row[col.key] = fields[col.key] || "—";
@@ -826,18 +845,42 @@ export function DocumentCreateForm({
           {form.tabs.map((tab) =>
             tab.key === activeTab ? (
               <div key={tab.key} className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                {tab.fields.map((f) => (
-                  <FieldInput
-                    key={f.key}
-                    field={
-                      CARI_ALANLARI.has(f.key)
-                        ? { ...f, options: tumCariAdlari, placeholder: tumCariAdlari.length ? "Cari seçin" : "Önce cari ekleyin" }
-                        : f
-                    }
-                    value={fields[f.key] ?? ""}
-                    onChange={(v) => setField(f.key, v)}
-                  />
-                ))}
+                {tab.fields.map((f) =>
+                  f.key === "entegrasyonTipi" ? (
+                    <div key={f.key} className="flex flex-col gap-1.5 text-sm">
+                      <span className="font-medium text-foreground">{f.label}</span>
+                      {aktifEntegrator ? (
+                        <div className="flex items-center gap-2 rounded-lg border border-border bg-muted-bg/60 px-3 py-2 text-sm text-foreground">
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
+                          <span className="truncate">{aktifEntegrator}</span>
+                          <span className="ml-auto shrink-0 text-[11px] text-muted-text">
+                            {store?.eFaturaEntegrator.ortam === "canli" ? "Canlı" : "Test"}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-text">
+                          Aktif entegratör yok
+                          <Link href="/mukellef/ayarlar/e-fatura-entegrator-ayarlari" className="shrink-0 font-semibold text-primary hover:underline">
+                            Entegratör tanımla
+                          </Link>
+                        </div>
+                      )}
+                    </div>
+                  ) : f.key === "bayi" && bayiler.length === 0 ? null : (
+                    <FieldInput
+                      key={f.key}
+                      field={
+                        CARI_ALANLARI.has(f.key)
+                          ? { ...f, options: tumCariAdlari, placeholder: tumCariAdlari.length ? "Cari seçin" : "Önce cari ekleyin" }
+                          : f.key === "bayi"
+                            ? { ...f, options: bayiler }
+                            : f
+                      }
+                      value={fields[f.key] ?? ""}
+                      onChange={(v) => setField(f.key, v)}
+                    />
+                  ),
+                )}
               </div>
             ) : null,
           )}
@@ -1092,18 +1135,18 @@ export function DocumentCreateForm({
             ) : null}
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="font-medium text-foreground">Grup Kodu</span>
-              <select
+              <input
                 value={grupKodu}
                 onChange={(e) => setGrupKodu(e.target.value)}
+                list={`grup-kodlari-${formInstanceId}`}
+                placeholder="İsteğe bağlı (ör. bölge, şube)"
                 className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
-              >
-                <option value="">Grup Kodu seçiniz</option>
-                {["Genel", "Bölge 1", "Bölge 2", "Proje A"].map((g) => (
-                  <option key={g} value={g}>
-                    {g}
-                  </option>
+              />
+              <datalist id={`grup-kodlari-${formInstanceId}`}>
+                {oncekiGrupKodlari.map((g) => (
+                  <option key={g} value={g} />
                 ))}
-              </select>
+              </datalist>
             </label>
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="font-medium text-foreground">{config.docNoun} Özel Kod</span>
