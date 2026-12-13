@@ -25,6 +25,7 @@ import { SiparisSection } from "../_components/SiparisSection";
 import { TeklifSection } from "../_components/TeklifSection";
 import { MusteriTedarikciSection } from "../_components/MusteriTedarikciSection";
 import { StokSection } from "../_components/StokSection";
+import { UrunHizmetSection, DepoSection } from "../_components/UrunHizmetSection";
 import { BelgelerimSection } from "../_components/BelgelerimSection";
 import { BeyannamelerimSection } from "../_components/BeyannamelerimSection";
 import { OdemelerSection } from "../_components/OdemelerSection";
@@ -177,6 +178,14 @@ export default async function MukellefPage({
         if (!validStokSlugs.has(item)) notFound();
       }
       return <StokSection activeSlug={item ?? "stok-karti-ekle"} />;
+    case "urun-hizmet":
+      if (item && !new Set(["urunler", "hizmetler", "urun-hareketleri", "kategoriler"]).has(item)) notFound();
+      if (sub) notFound();
+      return <UrunHizmetSection activeSlug={item ?? "urunler"} />;
+    case "depo":
+      if (item && !new Set(["depolar", "depo-hareketleri"]).has(item)) notFound();
+      if (sub) notFound();
+      return <DepoSection activeSlug={item ?? "depolar"} />;
     case "belgelerim":
       if (item) {
         const validBelgelerimSlugs = new Set(["danismandan-gelenler", "yuklediklerim"]);

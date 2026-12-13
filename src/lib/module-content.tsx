@@ -72,8 +72,7 @@ const CATEGORY_TEMPLATES: Record<string, CategoryTemplate> = {
     columns: ["İrsaliye No", "Müşteri", "Tarih", "Durum"],
     integrationNote: "GİB e-İrsaliye entegratör bağlantısı henüz kurulmadı — bu ekran mock veriyle çalışıyor.",
   },
-  "urun-hizmet": { columns: ["Ürün/Hizmet Kodu", "Ürün Adı", "Kategori", "Stok", "Tutar"] },
-  depo: { columns: ["Depo Kodu", "Depo Adı", "Şehir", "Ürün Adı", "Stok"] },
+  // urun-hizmet ve depo: UrunHizmetSection / DepoSection (gerçek stok kartları)
   // Note: personel, kullanici, raporlar, tanimlar, finans (renamed "Nakit"),
   // cek-senet, gider, siparis, teklif and musteri-tedarikci removed — now
   // handled by dedicated components (PersonelSection, KullaniciSection,

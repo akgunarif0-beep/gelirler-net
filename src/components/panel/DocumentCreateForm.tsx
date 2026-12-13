@@ -41,6 +41,9 @@ import {
 import { isnetBelgeGonder } from "@/lib/isnet-efatura-servisi";
 import { kurDegeri } from "@/lib/doviz-kuru-yardimci";
 import { isnetIrsaliyeGonder } from "@/lib/isnet-eirsaliye-servisi";
+import { karttanOku } from "@/lib/urun-karti";
+import { STOK_LISTESI_STORE_KEY, buildSeedStokRows } from "@/app/mukellef/_components/stok/StokKartiEkle";
+import { STOK_HAREKETLERI_STORE_KEY } from "@/app/mukellef/_components/stok/DepoHareketleri";
 
 /** Formun "Diğer Bilgiler" sekmesindeki cari seçim alanları — seçenekler kullanıcının carilerinden gelir. */
 const CARI_ALANLARI = new Set(["musteri", "musteriTedarikci"]);
@@ -84,7 +87,21 @@ interface LineItem {
    * biri (örn. bir otelin "Konaklama Vergisi"si) — bkz. VergiTanimi. */
   ozelVergiId: string | null;
   aciklama: string;
+  /** Ürün/Hizmet kartından seçildiyse kartın satır id'si (stok hareketi için). */
+  stokRowId?: string;
 }
+
+/**
+ * Faturanın stok etkisi (muhasebe pratiği): satış faturası ve alış iadesi
+ * stoktan düşer; alış faturası ve satış iadesi stoğa girer. İrsaliyeler ve
+ * e-belge listeleri stok hareketi üretmez (aynı mal için çift kayıt olmasın).
+ */
+const STOK_YONU: Record<string, { yon: 1 | -1; tur: string }> = {
+  "gelirler/satis-faturalari": { yon: -1, tur: "Çıkış" },
+  "gelirler/alis-iade-faturalari": { yon: -1, tur: "Çıkış" },
+  "giderler/alis-faturalari": { yon: 1, tur: "Giriş" },
+  "giderler/satis-iade-faturalari": { yon: 1, tur: "Giriş" },
+};
 
 const YENI_OZEL_VERGI = "__yeni__";
 const YENI_CARI = "__yeni_cari__";
@@ -164,6 +181,14 @@ export function DocumentCreateForm({
   );
 
   const isBuying = form.party.fieldLabel === "Tedarikçi";
+
+  // Ürün/Hizmet kartları (Stok > Stok Kartları ile aynı kaynak).
+  const stokSeed = useMemo(() => buildSeedStokRows(), []);
+  const stokSatirlari = store?.getExtraRows(STOK_LISTESI_STORE_KEY, stokSeed) ?? stokSeed;
+  const urunKartlari = useMemo(
+    () => stokSatirlari.map((r) => ({ rowId: r.__rowId, k: karttanOku(r) })).filter(({ k }) => k.aktif && k.ad),
+    [stokSatirlari],
+  );
 
   // Alıcı/Satıcı seçimi artık örnek bir isim listesi değil, gerçek Cari
   // Listesi'nden (Tanımlar > Cari ile aynı kaynak) besleniyor — Cari
@@ -314,11 +339,67 @@ export function DocumentCreateForm({
   };
 
   const selectProduct = (id: string, name: string) => {
-    const match = PRODUCT_CATALOG.find((p) => p.name === name);
+    const aranan = name.trim().toLocaleLowerCase("tr-TR");
+    const kart = aranan ? urunKartlari.find(({ k }) => k.ad.toLocaleLowerCase("tr-TR") === aranan || k.kod.toLocaleLowerCase("tr-TR") === aranan) : undefined;
+    if (kart) {
+      const { k } = kart;
+      // Kart fiyatları TL ve KDV hariç tutulur; döviz faturada kura bölünür.
+      const kur = currency === "TRY" ? 1 : parseNum(fields.dovizKuru ?? "");
+      const tl = isBuying ? k.alisFiyati : k.satisFiyati;
+      const fiyat = kur > 0 ? tl / kur : tl;
+      const kdv = (isBuying ? k.alisKdv : k.satisKdv) / 100;
+      updateItem(id, {
+        urun: k.ad,
+        stokRowId: kart.rowId,
+        birim: k.birim || "",
+        birimFiyat: fiyat ? String(Math.round(fiyat * 10000) / 10000) : "0",
+        kdvRate: KDV_OPTIONS.some((o) => o.rate === kdv) ? kdv : null,
+      });
+      return;
+    }
+    const match = store?.demo ? PRODUCT_CATALOG.find((p) => p.name === name) : undefined;
     if (match) {
-      updateItem(id, { urun: name, birim: match.birim, birimFiyat: String(match.fiyat) });
+      updateItem(id, { urun: name, stokRowId: undefined, birim: match.birim, birimFiyat: String(match.fiyat) });
     } else {
-      updateItem(id, { urun: name });
+      updateItem(id, { urun: name, stokRowId: undefined });
+    }
+  };
+
+  /** Fatura kaydedilirken stok takibi açık kartların miktarını günceller ve
+   * Ürün Hareketleri'ne belge numaralı bir satır ekler. */
+  const stokHareketleriniIsle = (belgeNo: string) => {
+    const yon = STOK_YONU[config.key];
+    if (!yon || !store) return;
+    const eksiye: string[] = [];
+    const toplamlar = new Map<string, number>();
+    for (const it of items) {
+      if (!it.stokRowId || !it.urun.trim()) continue;
+      const m = parseNum(it.miktar);
+      if (m > 0) toplamlar.set(it.stokRowId, (toplamlar.get(it.stokRowId) ?? 0) + m);
+    }
+    for (const [rowId, miktar] of toplamlar) {
+      const kayit = urunKartlari.find((x) => x.rowId === rowId);
+      if (!kayit || !kayit.k.stokTakibi || kayit.k.tur !== "Ürün") continue;
+      const yeni = Math.round((kayit.k.stokMiktari + yon.yon * miktar) * 1000) / 1000;
+      if (yeni < 0) eksiye.push(`${kayit.k.ad} (${yeni.toLocaleString("tr-TR")})`);
+      store.updateExtraRow(STOK_LISTESI_STORE_KEY, rowId, { "Stok Miktarı": String(yeni) }, stokSeed);
+      store.addExtraRow(
+        STOK_HAREKETLERI_STORE_KEY,
+        {
+          __rowId: `stok-hareket-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          Tarih: new Date().toLocaleDateString("tr-TR"),
+          "Hareket Türü": yon.tur,
+          Depo: kayit.k.depo || "—",
+          "Ürün Adı": kayit.k.ad,
+          Miktar: String(miktar),
+          "Belge No": belgeNo,
+          Açıklama: `${config.docNoun} — ${partySelection}`,
+        },
+        [],
+      );
+    }
+    if (eksiye.length) {
+      store.pushToast(`Stok eksiye düştü: ${eksiye.join(", ")}. Alış faturası veya sayım ile düzeltin.`, "destructive");
     }
   };
 
@@ -491,6 +572,7 @@ export function DocumentCreateForm({
     }
     const row = buildRow();
     store?.addDocumentRow(config.key, row);
+    stokHareketleriniIsle(fields.faturaSeriNo?.trim() || fields.seriSiraNo?.trim() || generatedNo);
     store?.pushToast(`${config.docNoun} oluşturuldu.`, "success");
     if (mode === "close") {
       router.push(listHref);
@@ -544,6 +626,7 @@ export function DocumentCreateForm({
     kendiSatir.durum = sonuc.durum;
     kendiSatir.ettn = sonuc.ettn;
     store?.addDocumentRow(config.key, kendiSatir);
+    stokHareketleriniIsle(faturaNo);
 
     const hedefModulKey =
       sonuc.belgeTipi === "e-Fatura" ? "e-faturalar/giden-e-faturalar" : "e-arsiv-faturalari/giden-e-arsiv-faturalari";
@@ -786,10 +869,28 @@ export function DocumentCreateForm({
                       placeholder="Ürün seçin veya yeni ürün ekleyiniz"
                       className="w-[220px] rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:border-primary"
                     />
+                    {(() => {
+                      const kayit = item.stokRowId ? urunKartlari.find((x) => x.rowId === item.stokRowId) : undefined;
+                      if (!kayit || !kayit.k.stokTakibi || kayit.k.tur !== "Ürün" || !STOK_YONU[config.key]) return null;
+                      const yetersiz = STOK_YONU[config.key].yon < 0 && parseNum(item.miktar) > kayit.k.stokMiktari;
+                      return (
+                        <span className={cn("mt-1 block text-[10px]", yetersiz ? "font-semibold text-destructive-text" : "text-muted-text")}>
+                          Stokta: {kayit.k.stokMiktari.toLocaleString("tr-TR")} {kayit.k.birim}
+                          {yetersiz ? " — yetersiz" : ""}
+                        </span>
+                      );
+                    })()}
                     <datalist id={`urunler-${item.id}`}>
-                      {PRODUCT_CATALOG.map((p) => (
-                        <option key={p.name} value={p.name} />
+                      {urunKartlari.map(({ rowId, k }) => (
+                        <option key={rowId} value={k.ad}>
+                          {`${k.kod}${k.stokTakibi && k.tur === "Ürün" ? ` · Stok: ${k.stokMiktari.toLocaleString("tr-TR")} ${k.birim}` : ""}`}
+                        </option>
                       ))}
+                      {store?.demo
+                        ? PRODUCT_CATALOG.filter((p) => !urunKartlari.some(({ k }) => k.ad === p.name)).map((p) => (
+                            <option key={p.name} value={p.name} />
+                          ))
+                        : null}
                     </datalist>
                   </td>
                   <td className="px-3 py-2">
@@ -799,6 +900,9 @@ export function DocumentCreateForm({
                       className="w-[100px] rounded-lg border border-border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary"
                     >
                       <option value="">Birim seçin</option>
+                      {item.birim && !BIRIM_OPTIONS.includes(item.birim) ? (
+                        <option value={item.birim}>{item.birim}</option>
+                      ) : null}
                       {BIRIM_OPTIONS.map((b) => (
                         <option key={b} value={b}>
                           {b}

@@ -190,7 +190,7 @@ export function DepoHareketleri() {
               <span className="font-medium text-foreground">Ürün / Stok Kartı</span>
               <select value={stokKodu} onChange={(e) => setStokKodu(e.target.value)} className={inputClass}>
                 <option value="">Stok kartı seçin</option>
-                {stokRows.map((s) => (
+                {stokRows.filter((s) => s["Stok Takibi"] !== "Hayır").map((s) => (
                   <option key={s.__rowId} value={s["Stok Kodu"]}>
                     {s["Stok Adı"]} — {s["Stok Kodu"]} (Elde: {s["Stok Miktarı"]} {s.Birim}, {s.Depo})
                   </option>

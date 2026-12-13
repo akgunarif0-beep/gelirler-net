@@ -7,7 +7,8 @@ import { Badge } from "@/components/ui/Badge";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { downloadCsv } from "@/lib/utils";
 import { STOK_LISTESI_STORE_KEY, buildSeedStokRows } from "./StokKartiEkle";
-import { StokKartiDuzenleModal } from "./StokKartiDuzenleModal";
+import { UrunKartiModal } from "./UrunKartiFormu";
+import { STOK_HAREKETLERI_STORE_KEY } from "./DepoHareketleri";
 
 const STOK_COLUMNS = [
   { key: "Stok Kodu", label: "Stok Kodu" },
@@ -19,6 +20,10 @@ const STOK_COLUMNS = [
 ];
 
 type SortKey = "ad" | "miktar";
+
+function yeniHareketId() {
+  return `stok-hareket-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+}
 
 export function StokKartiListesi() {
   const store = useMukellefStore();
@@ -51,9 +56,26 @@ export function StokKartiListesi() {
   }, [rows, query, sortKey, sortAsc]);
 
   const adjustMiktar = (row: Record<string, string>, delta: number) => {
+    if (row["Stok Takibi"] === "Hayır") return;
     const current = Number(row["Stok Miktarı"]) || 0;
     const next = Math.max(0, current + delta);
+    if (next === current) return;
     store?.updateExtraRow(STOK_LISTESI_STORE_KEY, row.__rowId!, { "Stok Miktarı": String(next) }, seed);
+    // Her miktar değişikliği depo hareketi olarak kaydedilir (iz sürülebilirlik)
+    store?.addExtraRow(
+      STOK_HAREKETLERI_STORE_KEY,
+      {
+        __rowId: yeniHareketId(),
+        Tarih: new Date().toLocaleDateString("tr-TR"),
+        "Hareket Türü": next > current ? "Giriş" : "Çıkış",
+        Depo: row.Depo ?? "—",
+        "Ürün Adı": row["Stok Adı"] ?? "—",
+        Miktar: String(Math.abs(next - current)),
+        "Belge No": "—",
+        Açıklama: "Stok listesinden hızlı düzeltme",
+      },
+      [],
+    );
   };
 
   const sil = (rowId: string) => store?.deleteExtraRow(STOK_LISTESI_STORE_KEY, rowId, seed);
@@ -184,7 +206,7 @@ export function StokKartiListesi() {
         )}
       </div>
       <div className="h-1" />
-      {duzenlenen ? <StokKartiDuzenleModal row={duzenlenen} onClose={() => setDuzenlenen(null)} /> : null}
+      {duzenlenen ? <UrunKartiModal duzenlenen={duzenlenen} onClose={() => setDuzenlenen(null)} /> : null}
     </Card>
   );
 }

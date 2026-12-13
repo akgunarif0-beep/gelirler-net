@@ -5,6 +5,7 @@
  */
 
 import { ILLER } from "./il-ilce";
+import { kartaYaz } from "./urun-karti";
 import { numaraTipiVeGecerliligi } from "./gib-numara";
 
 export type AktarimTuru = "stok" | "cari" | "personel";
@@ -47,13 +48,16 @@ export function aktarimTanimi(tur: AktarimTuru, s: AktarimSecenekleri): AktarimT
       sutunlar: [
         { baslik: "Stok Kodu", aciklama: "Boş bırakılırsa otomatik verilir (STK00001...). Aynı kod tekrar aktarılmaz.", ornek: ["STK10001", "STK10002"], genislik: 14 },
         { baslik: "Stok Adı", zorunlu: true, aciklama: "Ürün / hizmet adı.", ornek: ["A4 Fotokopi Kağıdı 80gr", "Kurulum Hizmeti"], genislik: 30 },
+        { baslik: "Tür", aciklama: "Ürün (stoklu mal) veya Hizmet. Boşsa Ürün.", ornek: ["Ürün", "Hizmet"], liste: ["Ürün", "Hizmet"], genislik: 10 },
         { baslik: "Barkod", aciklama: "EAN-13 vb. barkod (isteğe bağlı).", ornek: ["8690000000017", ""], genislik: 16 },
         { baslik: "Kategori", aciklama: "Stok > Kategoriler'deki bir kategori; yoksa yazdığınız ad kullanılır.", ornek: ["Kırtasiye", "Hizmet"], liste: s.kategoriler, serbest: true, genislik: 16 },
         { baslik: "Marka", aciklama: "Stok > Markalar'daki bir marka; isteğe bağlı.", ornek: ["", ""], liste: s.markalar, serbest: true, genislik: 14 },
         { baslik: "Birim", zorunlu: true, aciklama: "GİB birim adı (Stok > Birimler). Boşsa Adet.", ornek: ["Paket", "Saat"], liste: s.birimler, genislik: 14 },
-        { baslik: "KDV Oranı (%)", zorunlu: true, aciklama: "0, 1, 10 veya 20.", ornek: ["20", "20"], liste: KDV, genislik: 12 },
+        { baslik: "KDV Oranı (%)", zorunlu: true, aciklama: "Satış KDV oranı: 0, 1, 10 veya 20.", ornek: ["20", "20"], liste: KDV, genislik: 12 },
+        { baslik: "Alış KDV Oranı (%)", aciklama: "Alışta ödenen KDV oranı; boşsa satış KDV oranı.", ornek: ["20", ""], liste: KDV, genislik: 12 },
         { baslik: "Alış Fiyatı (KDV Hariç)", aciklama: "Sayı, ör. 125,50", ornek: ["95", "0"], genislik: 16 },
         { baslik: "Satış Fiyatı (KDV Hariç)", aciklama: "Sayı, ör. 149,90", ornek: ["130", "1500"], genislik: 16 },
+        { baslik: "Stok Takibi", aciklama: "Evet/Hayır. Boşsa ürünlerde Evet, hizmetlerde Hayır.", ornek: ["Evet", "Hayır"], liste: ["Evet", "Hayır"], genislik: 11 },
         { baslik: "Başlangıç Stok Miktarı", aciklama: "Sayı (hizmetler için 0).", ornek: ["250", "0"], genislik: 14 },
         { baslik: "Kritik Stok", aciklama: "Bu miktarın altına düşünce uyarı verilir.", ornek: ["20", "0"], genislik: 12 },
         { baslik: "Depo", aciklama: "Stok > Depolar'daki depo; boşsa Merkez Depo.", ornek: ["Merkez Depo", "Merkez Depo"], liste: s.depolar.length ? s.depolar : ["Merkez Depo"], serbest: true, genislik: 16 },
@@ -188,6 +192,13 @@ export function satirlariHazirla(
       if (!birim) hatalar.push(`Birim "${birimHam}" GİB birim listesinde yok`);
       const kdvHam = al(r, "KDV Oranı (%)").replace("%", "") || "20";
       if (!KDV.includes(String(Number(kdvHam)))) hatalar.push(`KDV oranı "${kdvHam}" geçersiz (0, 1, 10, 20)`);
+      const alisKdvHam = al(r, "Alış KDV Oranı (%)").replace("%", "") || kdvHam;
+      if (!KDV.includes(String(Number(alisKdvHam)))) hatalar.push(`Alış KDV oranı "${alisKdvHam}" geçersiz (0, 1, 10, 20)`);
+      const turHam = al(r, "Tür");
+      const tur: "Ürün" | "Hizmet" = /^hizmet$/i.test(turHam) ? "Hizmet" : "Ürün";
+      if (turHam && !/^(ürün|urun|hizmet)$/i.test(turHam)) uyarilar.push(`Tür "${turHam}" yerine Ürün kullanıldı`);
+      const takipHam = al(r, "Stok Takibi");
+      const stokTakibi = tur === "Ürün" && (takipHam ? /^(evet|e|1|true)$/i.test(takipHam) : true);
       const sayilar: Record<string, number> = {};
       for (const b of ["Alış Fiyatı (KDV Hariç)", "Satış Fiyatı (KDV Hariç)", "Başlangıç Stok Miktarı", "Kritik Stok"]) {
         const v = al(r, b);
@@ -209,19 +220,27 @@ export function satirlariHazirla(
           ? null
           : {
               __rowId: `stok-${zaman}-${i}`,
-              "Stok Kodu": kod,
-              "Stok Adı": ad,
-              Barkod: bosIse(al(r, "Barkod")),
-              Kategori: kategori || "—",
-              Marka: al(r, "Marka") || "—",
-              Birim: birim!,
-              "KDV Oranı": `%${Number(kdvHam)}`,
-              "Alış Fiyatı": `${sayilar["Alış Fiyatı (KDV Hariç)"].toLocaleString("tr-TR")} ₺`,
-              "Satış Fiyatı": `${sayilar["Satış Fiyatı (KDV Hariç)"].toLocaleString("tr-TR")} ₺`,
-              "Kritik Stok": String(sayilar["Kritik Stok"]),
-              "Stok Miktarı": String(sayilar["Başlangıç Stok Miktarı"]),
-              Depo: al(r, "Depo") || "Merkez Depo",
-              Durum: durum === "Pasif" ? "Pasif" : "Aktif",
+              ...kartaYaz({
+                tur,
+                kod,
+                ad,
+                barkod: al(r, "Barkod"),
+                kategori,
+                marka: al(r, "Marka"),
+                birim: birim!,
+                gtip: "",
+                alisFiyati: sayilar["Alış Fiyatı (KDV Hariç)"],
+                alisKdv: Number(alisKdvHam),
+                satisFiyati: sayilar["Satış Fiyatı (KDV Hariç)"],
+                satisKdv: Number(kdvHam),
+                maliyetKalemleri: [],
+                stokTakibi,
+                stokMiktari: sayilar["Başlangıç Stok Miktarı"],
+                kritikStok: sayilar["Kritik Stok"],
+                depo: al(r, "Depo") || "Merkez Depo",
+                aktif: durum !== "Pasif",
+                notlar: "",
+              }),
             },
       });
     });
