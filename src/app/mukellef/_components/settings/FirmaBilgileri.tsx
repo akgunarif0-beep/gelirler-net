@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, ExternalLink, MapPin, Plus } from "lucide-react";
+import { Check, MapPin, Plus } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { useMukellefStore, type FirmaAdresi } from "@/lib/mukellef-store";
+import { FirmaTanitimAyarlari } from "./FirmaTanitimAyarlari";
 
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
@@ -40,7 +41,6 @@ function TextField({
   );
 }
 
-const TANITIM_URL = "https://firma.gelirler.net/ornek-isletme-ltd-sti";
 
 export function FirmaBilgileriTab() {
   const store = useMukellefStore();
@@ -86,15 +86,6 @@ export function FirmaBilgileriTab() {
     setYeniAdresBaslik("");
     setYeniAdresDetay("");
     setDirty(true);
-  };
-
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(TANITIM_URL);
-      store?.pushToast("Bağlantı panoya kopyalandı.", "success");
-    } catch {
-      store?.pushToast("Bağlantı kopyalanamadı.", "destructive");
-    }
   };
 
   const save = (e: React.FormEvent) => {
@@ -188,31 +179,7 @@ export function FirmaBilgileriTab() {
         </div>
       </Section>
 
-      <Section title="Firma Tanıtım Sayfası" description="Müşterilerinizle paylaşabileceğiniz genel firma tanıtım bağlantınız.">
-        <div className="flex flex-wrap items-center gap-2">
-          <code className="flex-1 min-w-[240px] truncate rounded-lg border border-border bg-background px-3 py-2 text-xs text-muted-text">
-            {TANITIM_URL}
-          </code>
-          <button
-            type="button"
-            onClick={copyLink}
-            className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground/80 hover:border-primary hover:text-primary"
-          >
-            <Copy size={13} />
-            Kopyala
-          </button>
-          <a
-            href={TANITIM_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="flex items-center gap-1.5 rounded-lg bg-success px-3 py-2 text-xs font-semibold text-white transition-colors hover:opacity-90"
-            style={{ background: "#059669" }}
-          >
-            <ExternalLink size={13} />
-            Firma Tanıtım Sayfası
-          </a>
-        </div>
-      </Section>
+      <FirmaTanitimAyarlari unvan={unvan} />
 
       <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3">
         <button
