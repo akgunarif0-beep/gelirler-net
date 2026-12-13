@@ -414,16 +414,6 @@ export const MUKELLEF_NAV: PanelConfig = {
         { label: "Yıllık Gelir/Kurumlar Vergisi", slug: "yillik-gelir-kurumlar-vergisi" },
       ],
     },
-    {
-      label: "Faturalarım",
-      slug: "faturalarim",
-      icon: Receipt,
-      items: [
-        { label: "Gelen Faturalar", slug: "gelen-faturalar" },
-        { label: "Giden Faturalar", slug: "giden-faturalar" },
-        { label: "E-Arşiv Faturaları", slug: "e-arsiv-faturalari" },
-      ],
-    },
     { label: "Ödemelerim & Borçlarım", slug: "odemelerim", icon: CreditCard },
     { label: "Danışmanım", slug: "danismanim", icon: MessageCircleQuestion },
     { label: "SGK Bildirgelerim", slug: "sgk-bildirgelerim", icon: ShieldCheck },

@@ -44,7 +44,11 @@ const GRI_BASLIK: [number, number, number] = [236, 236, 236];
 const CIZGI: [number, number, number] = [60, 60, 60];
 const SOLUK: [number, number, number] = [90, 90, 90];
 
-// Tablo sütunları (toplam = CW = 186)
+// Tablo sütunları (toplam = CW = 186). Kalemlerden birinde görsel varsa en
+// başa "Görsel" sütunu eklenir ve genişliği Stok Adı'ndan düşülür; diğer
+// sütunlar ve toplam genişlik değişmez.
+const GORSEL_G = 24;
+const GORSELLI_SATIR_H = 20;
 const SUTUNLAR = [
   { anahtar: "ad", baslik: "Stok Adı", g: 84, hiza: "left" as const },
   { anahtar: "miktar", baslik: "Miktar", g: 15, hiza: "right" as const },
@@ -215,13 +219,37 @@ export async function teklifPdfOlustur(veri: TeklifVerisi, firma: TeklifFirma): 
   };
 
   /* ---------------- Tablo ---------------- */
+  const gorselli = veri.kalemler.some((k) => k.gorsel);
+  const sutunlar = gorselli
+    ? [
+        { anahtar: "gorsel", baslik: "Görsel", g: GORSEL_G, hiza: "center" as const },
+        { ...SUTUNLAR[0], g: SUTUNLAR[0].g - GORSEL_G },
+        ...SUTUNLAR.slice(1),
+      ]
+    : SUTUNLAR;
+  const adIdx = gorselli ? 1 : 0;
+  const adG = sutunlar[adIdx].g;
+
+  /** Görseli hücreye en-boy oranını koruyarak, ortalanmış şekilde yerleştirir. */
+  const gorselCiz = (dataUrl: string, x: number, y: number, w: number, h: number) => {
+    try {
+      const p = doc.getImageProperties(dataUrl);
+      const oran = Math.min(w / (p.width || 1), h / (p.height || 1));
+      const gw = (p.width || 1) * oran;
+      const gh = (p.height || 1) * oran;
+      doc.addImage(dataUrl, resimFormati(dataUrl), x + (w - gw) / 2, y + (h - gh) / 2, gw, gh, undefined, "FAST");
+    } catch {
+      // Bozuk/desteklenmeyen görsel PDF'i bozmasın; hücre boş kalır.
+    }
+  };
+
   const tabloBasligi = (y: number) => {
     doc.setFillColor(...GRI_BASLIK);
     doc.setDrawColor(...CIZGI);
     doc.setLineWidth(0.25);
     doc.rect(M, y, CW, 8, "FD");
     let x = M;
-    for (const s of SUTUNLAR) {
+    for (const s of sutunlar) {
       if (x > M) doc.line(x, y, x, y + 8);
       yazi(s.baslik, x + s.g / 2, y + 5.3, { boyut: 8, kalin: true, hiza: "center" });
       x += s.g;
@@ -239,7 +267,7 @@ export async function teklifPdfOlustur(veri: TeklifVerisi, firma: TeklifFirma): 
     doc.setLineWidth(0.25);
     let x = M;
     doc.line(M, y1, M, y2);
-    for (const s of SUTUNLAR) {
+    for (const s of sutunlar) {
       x += s.g;
       doc.line(x, y1, x, y2);
     }
@@ -249,10 +277,13 @@ export async function teklifPdfOlustur(veri: TeklifVerisi, firma: TeklifFirma): 
   veri.kalemler.forEach((k, i) => {
     doc.setFont(FONT, "normal");
     doc.setFontSize(8.2);
-    const adSatirlari = doc.splitTextToSize(k.urun || "—", SUTUNLAR[0].g - 4) as string[];
+    const adSatirlari = doc.splitTextToSize(k.urun || "—", adG - 4) as string[];
     doc.setFontSize(7.6);
-    const aciklamaSatirlari = k.aciklama ? (doc.splitTextToSize(`(${k.aciklama})`, SUTUNLAR[0].g - 4) as string[]) : [];
-    const satirH = Math.max(11, 4.5 + adSatirlari.length * 3.6 + aciklamaSatirlari.length * 3.3);
+    const aciklamaSatirlari = k.aciklama ? (doc.splitTextToSize(`(${k.aciklama})`, adG - 4) as string[]) : [];
+    const satirH = Math.max(
+      k.gorsel ? GORSELLI_SATIR_H : 11,
+      4.5 + adSatirlari.length * 3.6 + aciklamaSatirlari.length * 3.3,
+    );
 
     if (y + satirH > altSinir) {
       sutunCizgileri(sayfaTabloUst, y);
@@ -267,20 +298,27 @@ export async function teklifPdfOlustur(veri: TeklifVerisi, firma: TeklifFirma): 
 
     const s = t.satirlar[i];
     let x = M;
+    if (gorselli) {
+      if (k.gorsel) gorselCiz(k.gorsel, x + 2, y + 2, GORSEL_G - 4, satirH - 4);
+      x += GORSEL_G;
+    }
     // Ürün adı + açıklama
     doc.setFont(FONT, "normal");
     doc.setFontSize(8.2);
     doc.setTextColor(0, 0, 0);
-    doc.text(adSatirlari, x + 2, y + 4.4);
+    // Görselli (yüksek) satırlarda ad, görselle aynı hizada dikeyde ortalanır.
+    const metinH = adSatirlari.length * 3.6 + aciklamaSatirlari.length * 3.3;
+    const adY = k.gorsel ? y + Math.max(4.4, (satirH - metinH) / 2 + 2.9) : y + 4.4;
+    doc.text(adSatirlari, x + 2, adY);
     if (aciklamaSatirlari.length) {
       doc.setFontSize(7.6);
       doc.setTextColor(...SOLUK);
-      doc.text(aciklamaSatirlari, x + 2, y + 4.4 + adSatirlari.length * 3.6);
+      doc.text(aciklamaSatirlari, x + 2, adY + adSatirlari.length * 3.6);
     }
-    x += SUTUNLAR[0].g;
+    x += adG;
     const ortaY = y + satirH / 2 + 1.2;
     const hucre = (deger: string, i2: number) => {
-      const sut = SUTUNLAR[i2];
+      const sut = sutunlar[i2 + adIdx];
       const tx = sut.hiza === "right" ? x + sut.g - 2 : sut.hiza === "center" ? x + sut.g / 2 : x + 2;
       yazi(deger, tx, ortaY, { boyut: 8.2, hiza: sut.hiza });
       x += sut.g;

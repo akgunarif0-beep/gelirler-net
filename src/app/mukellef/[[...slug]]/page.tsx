@@ -25,7 +25,6 @@ import { MusteriTedarikciSection } from "../_components/MusteriTedarikciSection"
 import { StokSection } from "../_components/StokSection";
 import { BelgelerimSection } from "../_components/BelgelerimSection";
 import { BeyannamelerimSection } from "../_components/BeyannamelerimSection";
-import { FaturalarimSection } from "../_components/FaturalarimSection";
 import { OdemelerSection } from "../_components/OdemelerSection";
 import { DanismanimSection } from "../_components/DanismanimSection";
 import { SgkSection } from "../_components/SgkSection";
@@ -194,11 +193,15 @@ export default async function MukellefPage({
       }
       return <BeyannamelerimSection activeSlug={item ?? "kdv"} />;
     case "faturalarim":
-      if (item) {
-        const validFaturalarimSlugs = new Set(["gelen-faturalar", "giden-faturalar", "e-arsiv-faturalari"]);
-        if (!validFaturalarimSlugs.has(item)) notFound();
-      }
-      return <FaturalarimSection activeSlug={item ?? "gelen-faturalar"} />;
+      // Eski "Faturalarım" menüsü kaldırıldı; e-Fatura / e-Arşiv sayfaları ile
+      // aynı işi gördüğü için eski bağlantılar oraya yönlendirilir.
+      redirect(
+        item === "giden-faturalar"
+          ? "/mukellef/e-faturalar/giden-e-faturalar"
+          : item === "e-arsiv-faturalari"
+            ? "/mukellef/e-arsiv-faturalari/giden-e-arsiv-faturalari"
+            : "/mukellef/e-faturalar/gelen-e-faturalar",
+      );
     case "odemelerim":
       return <OdemelerSection />;
     case "danismanim":

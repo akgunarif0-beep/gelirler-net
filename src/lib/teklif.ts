@@ -14,6 +14,8 @@ export interface TeklifKalemVerisi {
   kdvOran: number;
   /** Satır iskontosu, yüzde */
   iskontoOran: number;
+  /** İsteğe bağlı ürün görseli (küçültülmüş JPEG data URL) */
+  gorsel?: string;
 }
 
 export interface TeklifMusteri {

@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FileText, Pencil, Plus, RefreshCw, Save, Search, User, UserPlus, X } from "lucide-react";
+import { FileText, ImagePlus, Pencil, Plus, RefreshCw, Save, Search, User, UserPlus, X } from "lucide-react";
+import { urunGorseliKucult } from "@/lib/logo";
 import { Card } from "@/components/ui/Card";
 import { CARI_STORE_KEY, useMukellefStore, type CariSecenek } from "@/lib/mukellef-store";
 import { PRODUCT_CATALOG, BIRIM_OPTIONS, KDV_OPTIONS, CURRENCY_OPTIONS } from "@/lib/document-modules";
@@ -48,6 +49,8 @@ interface KalemForm {
   birimFiyat: string;
   kdvOran: number;
   iskontoOran: string;
+  /** İsteğe bağlı ürün görseli (data URL) */
+  gorsel: string;
 }
 
 function yeniKalem(kdvOran = 20): KalemForm {
@@ -55,6 +58,7 @@ function yeniKalem(kdvOran = 20): KalemForm {
     id: `tk-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     urun: "",
     aciklama: "",
+    gorsel: "",
     birim: "Adet",
     miktar: "1",
     birimFiyat: "",
@@ -129,6 +133,7 @@ function kalemFormlari(v: TeklifVerisi): KalemForm[] {
     miktar: String(x.miktar),
     birimFiyat: String(x.birimFiyat),
     iskontoOran: x.iskontoOran ? String(x.iskontoOran) : "",
+    gorsel: x.gorsel ?? "",
   }));
   return k.length ? k : [yeniKalem()];
 }
@@ -269,6 +274,7 @@ function TeklifFormu({ duzenleId }: { duzenleId: string | null }) {
         birimFiyat: sayi(k.birimFiyat),
         kdvOran: k.kdvOran,
         iskontoOran: sayi(k.iskontoOran),
+        ...(k.gorsel ? { gorsel: k.gorsel } : {}),
       })),
     altIskonto: sayi(altIskonto),
     aciklama: aciklama.trim(),
@@ -663,6 +669,12 @@ function TeklifFormu({ duzenleId }: { duzenleId: string | null }) {
               {kalemler.map((k, i) => (
                 <tr key={k.id} className="border-t border-border align-top">
                   <td className="px-3 py-2">
+                    <div className="flex gap-2">
+                    <KalemGorseli
+                      gorsel={k.gorsel}
+                      onChange={(gorsel) => guncelle(k.id, { gorsel })}
+                      onHata={(m) => store?.pushToast(m, "destructive")}
+                    />
                     <div className="flex w-[300px] flex-col gap-1.5">
                       <input
                         list="teklif-urunler"
@@ -678,6 +690,7 @@ function TeklifFormu({ duzenleId }: { duzenleId: string | null }) {
                         placeholder="Açıklama (isteğe bağlı)"
                         className={`${kucukInput} resize-y text-muted-text`}
                       />
+                    </div>
                     </div>
                   </td>
                   <td className="px-3 py-2">
@@ -858,5 +871,69 @@ function TeklifFormu({ duzenleId }: { duzenleId: string | null }) {
         </button>
       </div>
     </form>
+  );
+}
+
+/** Kalem satırındaki isteğe bağlı ürün görseli kutusu. Görsel yalnızca PDF'te
+ * en başta "Görsel" sütunu olarak çıkar; hiçbir kalemde görsel yoksa sütun
+ * hiç görünmez. */
+function KalemGorseli({
+  gorsel,
+  onChange,
+  onHata,
+}: {
+  gorsel: string;
+  onChange: (gorsel: string) => void;
+  onHata: (mesaj: string) => void;
+}) {
+  const [yukleniyor, setYukleniyor] = useState(false);
+  const sec = async (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return onHata("Lütfen bir görsel dosyası seçin (JPG, PNG, WEBP).");
+    if (file.size > 15 * 1024 * 1024) return onHata("Görsel en fazla 15 MB olabilir.");
+    setYukleniyor(true);
+    try {
+      onChange(await urunGorseliKucult(file));
+    } catch {
+      onHata("Görsel okunamadı.");
+    } finally {
+      setYukleniyor(false);
+    }
+  };
+
+  if (gorsel) {
+    return (
+      <div className="group relative h-[60px] w-[60px] shrink-0 overflow-hidden rounded-lg border border-border bg-white">
+        {/* eslint-disable-next-line @next/next/no-img-element -- yerel data URL önizlemesi */}
+        <img src={gorsel} alt="Ürün görseli" className="h-full w-full object-contain" />
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          aria-label="Görseli kaldır"
+          title="Görseli kaldır"
+          className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
+        >
+          <X size={11} />
+        </button>
+      </div>
+    );
+  }
+  return (
+    <label
+      title="Ürün görseli ekle (isteğe bağlı)"
+      className="flex h-[60px] w-[60px] shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-border text-[10px] text-muted-text transition-colors hover:border-primary hover:text-primary"
+    >
+      <ImagePlus size={16} />
+      {yukleniyor ? "..." : "Görsel"}
+      <input
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        onChange={(e) => {
+          void sec(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+    </label>
   );
 }
