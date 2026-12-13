@@ -1,15 +1,16 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { FileDown, Plus, Search, Trash2, X } from "lucide-react";
+import { FileDown, Plus, Search, Trash2, X, Pencil } from "lucide-react";
+import { SatirDuzenleModal } from "@/components/panel/SatirDuzenleModal";
 import { Card } from "@/components/ui/Card";
 import { Toggle } from "@/components/ui/Toggle";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { downloadCsv } from "@/lib/utils";
+import { CARI_LISTESI_STORE_KEY, buildSeedCariRows } from "../cari/CariEkle";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "../tanimlar/shared";
 import {
   BANKA_OPTIONS,
-  CARI_OPTIONS,
   DURUM_OPTIONS,
   PARA_BIRIMI_OPTIONS,
   formatTl,
@@ -48,6 +49,14 @@ const LIST_COLUMNS = [
   { key: "Durum", label: "Durum" },
 ];
 
+/** Müşteri/Tedarikçi > Cari Listesi'ndeki gerçek cari adları. */
+function useCariAdlari() {
+  const store = useMukellefStore();
+  const seed = useMemo(() => buildSeedCariRows(), []);
+  const satirlar = store?.getExtraRows(CARI_LISTESI_STORE_KEY, seed) ?? seed;
+  return useMemo(() => [...new Set(satirlar.map((r) => r["Cari Ünvan"]).filter(Boolean))], [satirlar]);
+}
+
 export function CekSenetModule({ kind }: { kind: CekSenetKind }) {
   const labels = labelFor(kind);
   const store = useMukellefStore();
@@ -58,6 +67,12 @@ export function CekSenetModule({ kind }: { kind: CekSenetKind }) {
   );
 
   const [showForm, setShowForm] = useState(false);
+  const cariAdlari = useCariAdlari();
+  const musteriSecenekleri = useMemo(
+    () =>
+      [...new Set(rows.map((r) => r.Müşteri).filter((m) => m && m !== "—"))].sort((a, b) => a.localeCompare(b, "tr")),
+    [rows],
+  );
 
   const [query, setQuery] = useState("");
   const [musteriFilter, setMusteriFilter] = useState("");
@@ -76,7 +91,14 @@ export function CekSenetModule({ kind }: { kind: CekSenetKind }) {
     const islemToDate = islemTo ? new Date(islemTo) : null;
 
     return rows.filter((r) => {
-      if (q && !(r.Numara.toLowerCase().includes(q) || r.Müşteri.toLowerCase().includes(q) || r["Fatura No"].toLowerCase().includes(q))) {
+      if (
+        q &&
+        !(
+          r.Numara.toLowerCase().includes(q) ||
+          r.Müşteri.toLowerCase().includes(q) ||
+          r["Fatura No"].toLowerCase().includes(q)
+        )
+      ) {
         return false;
       }
       if (musteriFilter && r.Müşteri !== musteriFilter) return false;
@@ -107,9 +129,18 @@ export function CekSenetModule({ kind }: { kind: CekSenetKind }) {
   };
 
   const activeFilterCount =
-    [musteriFilter, tipFilter, durumFilter].filter(Boolean).length + (vadeFrom || vadeTo ? 1 : 0) + (islemFrom || islemTo ? 1 : 0);
+    [musteriFilter, tipFilter, durumFilter].filter(Boolean).length +
+    (vadeFrom || vadeTo ? 1 : 0) +
+    (islemFrom || islemTo ? 1 : 0);
 
   const sil = (rowId: string) => store?.deleteExtraRow(labels.storeKey, rowId, seed);
+  const [duzenlenen, setDuzenlenen] = useState<Kayit | null>(null);
+  const duzenlemeyiKaydet = (patch: Record<string, string>) => {
+    if (!duzenlenen || !store) return;
+    store.updateExtraRow(labels.storeKey, duzenlenen.__rowId, patch, seed);
+    store.pushToast("Kayıt güncellendi.", "success");
+    setDuzenlenen(null);
+  };
 
   const exportNow = () => {
     downloadCsv(`${labels.storeKey.split("/")[1]}.csv`, filtered, LIST_COLUMNS);
@@ -117,13 +148,7 @@ export function CekSenetModule({ kind }: { kind: CekSenetKind }) {
   };
 
   if (showForm) {
-    return (
-      <CekSenetForm
-        kind={kind}
-        onCancel={() => setShowForm(false)}
-        onSaved={() => setShowForm(false)}
-      />
-    );
+    return <CekSenetForm kind={kind} onCancel={() => setShowForm(false)} onSaved={() => setShowForm(false)} />;
   }
 
   return (
@@ -157,9 +182,13 @@ export function CekSenetModule({ kind }: { kind: CekSenetKind }) {
             className="w-full rounded-lg border border-border bg-background py-2 pl-8 pr-3 text-sm outline-none focus:border-primary"
           />
         </div>
-        <select value={musteriFilter} onChange={(e) => setMusteriFilter(e.target.value)} className={`${inputClass} w-auto`}>
+        <select
+          value={musteriFilter}
+          onChange={(e) => setMusteriFilter(e.target.value)}
+          className={`${inputClass} w-auto`}
+        >
           <option value="">Müşteri (Tümü)</option>
-          {CARI_OPTIONS.map((c) => (
+          {musteriSecenekleri.map((c) => (
             <option key={c}>{c}</option>
           ))}
         </select>
@@ -176,18 +205,42 @@ export function CekSenetModule({ kind }: { kind: CekSenetKind }) {
         </select>
         <label className="flex items-center gap-1.5 text-xs text-muted-text">
           Vade
-          <input type="date" value={vadeFrom} onChange={(e) => setVadeFrom(e.target.value)} className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary" />
+          <input
+            type="date"
+            value={vadeFrom}
+            onChange={(e) => setVadeFrom(e.target.value)}
+            className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary"
+          />
           <span>–</span>
-          <input type="date" value={vadeTo} onChange={(e) => setVadeTo(e.target.value)} className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary" />
+          <input
+            type="date"
+            value={vadeTo}
+            onChange={(e) => setVadeTo(e.target.value)}
+            className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary"
+          />
         </label>
         <label className="flex items-center gap-1.5 text-xs text-muted-text">
           İşlem
-          <input type="date" value={islemFrom} onChange={(e) => setIslemFrom(e.target.value)} className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary" />
+          <input
+            type="date"
+            value={islemFrom}
+            onChange={(e) => setIslemFrom(e.target.value)}
+            className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary"
+          />
           <span>–</span>
-          <input type="date" value={islemTo} onChange={(e) => setIslemTo(e.target.value)} className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary" />
+          <input
+            type="date"
+            value={islemTo}
+            onChange={(e) => setIslemTo(e.target.value)}
+            className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary"
+          />
         </label>
         {activeFilterCount > 0 || query ? (
-          <button type="button" onClick={clearFilters} className="flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold text-muted-text hover:text-destructive-text">
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold text-muted-text hover:text-destructive-text"
+          >
             <X size={12} />
             Temizle
           </button>
@@ -210,7 +263,9 @@ export function CekSenetModule({ kind }: { kind: CekSenetKind }) {
             {filtered.length === 0 ? (
               <tr>
                 <td colSpan={LIST_COLUMNS.length + 1} className="px-4 py-10 text-center text-sm text-muted-text">
-                  {rows.length === 0 ? `Henüz kayıtlı ${labels.tekil.toLowerCase()} yok.` : "Filtrelere uyan kayıt bulunamadı."}
+                  {rows.length === 0
+                    ? `Henüz kayıtlı ${labels.tekil.toLowerCase()} yok.`
+                    : "Filtrelere uyan kayıt bulunamadı."}
                 </td>
               </tr>
             ) : (
@@ -218,7 +273,9 @@ export function CekSenetModule({ kind }: { kind: CekSenetKind }) {
                 <tr key={r.__rowId} className="border-t border-border">
                   <td className="px-4 py-2.5 font-medium text-foreground">{r.Numara}</td>
                   <td className="px-4 py-2.5">
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${r.Tip === "Giriş" ? "bg-success-bg text-success-text" : "bg-destructive-bg text-destructive-text"}`}>
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${r.Tip === "Giriş" ? "bg-success-bg text-success-text" : "bg-destructive-bg text-destructive-text"}`}
+                    >
                       {r.Tip}
                     </span>
                   </td>
@@ -227,17 +284,30 @@ export function CekSenetModule({ kind }: { kind: CekSenetKind }) {
                   <td className="px-4 py-2.5 text-muted-text">{r["Vade Tarihi"]}</td>
                   <td className="px-4 py-2.5 text-muted-text">{r.Banka}</td>
                   <td className="px-4 py-2.5">
-                    <span className="rounded-full bg-muted-bg px-2.5 py-1 text-xs font-semibold text-foreground/80">{r.Durum}</span>
+                    <span className="rounded-full bg-muted-bg px-2.5 py-1 text-xs font-semibold text-foreground/80">
+                      {r.Durum}
+                    </span>
                   </td>
                   <td className="px-4 py-2.5 text-right">
-                    <button
-                      type="button"
-                      onClick={() => sil(r.__rowId)}
-                      aria-label="Sil"
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-destructive-bg hover:text-destructive-text"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    <div className="flex justify-end gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setDuzenlenen(r)}
+                        aria-label="Düzenle"
+                        title="Düzenle"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-primary/10 hover:text-primary"
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => sil(r.__rowId)}
+                        aria-label="Sil"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-destructive-bg hover:text-destructive-text"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))
@@ -246,19 +316,32 @@ export function CekSenetModule({ kind }: { kind: CekSenetKind }) {
         </table>
       </div>
       <div className="px-5 pb-4 text-xs text-muted-text">Toplam {filtered.length} kayıt.</div>
+      {duzenlenen ? (
+        <SatirDuzenleModal
+          baslik="Kaydı Düzenle"
+          satir={duzenlenen}
+          alanlar={[
+            { key: "Numara", label: labels.numaraLabel, zorunlu: true },
+            { key: "Tip", label: "Tip", tur: "secim", secenekler: ["Giriş", "Çıkış"], zorunlu: true },
+            { key: "Müşteri", label: "Müşteri/Tedarikçi", tur: "secim", secenekler: cariAdlari, zorunlu: true },
+            { key: "Fatura No", label: "Fatura No" },
+            { key: "İşlem Tarihi", label: "İşlem Tarihi", tur: "tarih", zorunlu: true },
+            { key: "Vade Tarihi", label: "Vade Tarihi", tur: "tarih", zorunlu: true },
+            { key: "Tutar", label: "Tutar", placeholder: "Ör. 12.500,00 ₺", zorunlu: true },
+            { key: "Banka", label: "Banka", tur: "secim", secenekler: BANKA_OPTIONS },
+            { key: "Durum", label: "Durum", tur: "secim", secenekler: DURUM_OPTIONS, zorunlu: true },
+            { key: "Bordro No", label: "Bordro No" },
+            { key: "Açıklama", label: "Açıklama", tur: "uzun" },
+          ]}
+          onKaydet={duzenlemeyiKaydet}
+          onClose={() => setDuzenlenen(null)}
+        />
+      ) : null}
     </Card>
   );
 }
 
-function CekSenetForm({
-  kind,
-  onCancel,
-  onSaved,
-}: {
-  kind: CekSenetKind;
-  onCancel: () => void;
-  onSaved: () => void;
-}) {
+function CekSenetForm({ kind, onCancel, onSaved }: { kind: CekSenetKind; onCancel: () => void; onSaved: () => void }) {
   const labels = labelFor(kind);
   const store = useMukellefStore();
   const [tab, setTab] = useState<"Giriş" | "Çıkış">("Giriş");
@@ -268,7 +351,8 @@ function CekSenetForm({
   const [muhasebelesebilir, setMuhasebelesebilir] = useState(true);
 
   const [numara, setNumara] = useState("");
-  const [musteri, setMusteri] = useState(CARI_OPTIONS[0]);
+  const cariAdlari = useCariAdlari();
+  const [musteri, setMusteri] = useState("");
   const [faturaNo, setFaturaNo] = useState("");
   const [grupKodu, setGrupKodu] = useState("");
   const [ozelKod, setOzelKod] = useState("");
@@ -292,6 +376,10 @@ function CekSenetForm({
       store?.pushToast("Lütfen geçerli bir tutar girin.", "destructive");
       return;
     }
+    if (!musteri) {
+      store?.pushToast("Lütfen müşteri/tedarikçi seçin.", "destructive");
+      return;
+    }
     store?.addExtraRow(
       labels.storeKey,
       {
@@ -303,7 +391,10 @@ function CekSenetForm({
         "Grup Kodu": grupKodu.trim() || "—",
         "Özel Kod": ozelKod.trim() || "—",
         "İşlem Tarihi": new Date(islemTarihi).toLocaleDateString("tr-TR"),
-        Tutar: paraBirimi === "TRY" ? formatTl(tutarSayi) : `${tutarSayi.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ${paraBirimi}`,
+        Tutar:
+          paraBirimi === "TRY"
+            ? formatTl(tutarSayi)
+            : `${tutarSayi.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ${paraBirimi}`,
         "Para Birimi": paraBirimi,
         Banka: banka,
         "Vade Tarihi": new Date(vadeTarihi).toLocaleDateString("tr-TR"),
@@ -349,7 +440,11 @@ function CekSenetForm({
             <span className="text-xs font-medium text-foreground">{labels.devirBaslik}</span>
           </div>
           <div className="flex items-center gap-2.5">
-            <Toggle checked={muhasebelesebilir} onChange={() => setMuhasebelesebilir((v) => !v)} label="Muhasebeleşebilir mi" />
+            <Toggle
+              checked={muhasebelesebilir}
+              onChange={() => setMuhasebelesebilir((v) => !v)}
+              label="Muhasebeleşebilir mi"
+            />
             <span className="text-xs font-medium text-foreground">Muhasebeleşebilir mi</span>
           </div>
         </div>
@@ -364,7 +459,8 @@ function CekSenetForm({
           <label className="flex flex-col gap-1.5 text-sm">
             <span className="font-medium text-foreground">Müşteri/Tedarikçi</span>
             <select value={musteri} onChange={(e) => setMusteri(e.target.value)} className={inputClass}>
-              {CARI_OPTIONS.map((c) => (
+              <option value="">{cariAdlari.length ? "Cari seçin" : "Önce Müşteri/Tedarikçi ekleyin"}</option>
+              {cariAdlari.map((c) => (
                 <option key={c}>{c}</option>
               ))}
             </select>
@@ -383,13 +479,26 @@ function CekSenetForm({
           </label>
           <label className="flex flex-col gap-1.5 text-sm">
             <span className="font-medium text-foreground">İşlem Tarihi</span>
-            <input type="date" value={islemTarihi} onChange={(e) => setIslemTarihi(e.target.value)} className={inputClass} />
+            <input
+              type="date"
+              value={islemTarihi}
+              onChange={(e) => setIslemTarihi(e.target.value)}
+              className={inputClass}
+            />
           </label>
           <label className="flex flex-col gap-1.5 text-sm">
             <span className="font-medium text-foreground">
               Tutar <span className="text-destructive-text">*</span>
             </span>
-            <input type="number" min={0} step={0.01} value={tutar} onChange={(e) => setTutar(e.target.value)} required className={inputClass} />
+            <input
+              type="number"
+              min={0}
+              step={0.01}
+              value={tutar}
+              onChange={(e) => setTutar(e.target.value)}
+              required
+              className={inputClass}
+            />
           </label>
           <label className="flex flex-col gap-1.5 text-sm">
             <span className="font-medium text-foreground">Para Birimi</span>
@@ -409,7 +518,12 @@ function CekSenetForm({
           </label>
           <label className="flex flex-col gap-1.5 text-sm">
             <span className="font-medium text-foreground">Vade Tarihi</span>
-            <input type="date" value={vadeTarihi} onChange={(e) => setVadeTarihi(e.target.value)} className={inputClass} />
+            <input
+              type="date"
+              value={vadeTarihi}
+              onChange={(e) => setVadeTarihi(e.target.value)}
+              className={inputClass}
+            />
           </label>
           <label className="flex flex-col gap-1.5 text-sm">
             <span className="font-medium text-foreground">Bordro Numarası</span>
@@ -417,7 +531,12 @@ function CekSenetForm({
           </label>
           <label className="flex flex-col gap-1.5 text-sm">
             <span className="font-medium text-foreground">Bordro Tarihi</span>
-            <input type="date" value={bordroTarihi} onChange={(e) => setBordroTarihi(e.target.value)} className={inputClass} />
+            <input
+              type="date"
+              value={bordroTarihi}
+              onChange={(e) => setBordroTarihi(e.target.value)}
+              className={inputClass}
+            />
           </label>
           <label className="flex flex-col gap-1.5 text-sm sm:col-span-2 lg:col-span-3">
             <span className="font-medium text-foreground">Açıklama</span>

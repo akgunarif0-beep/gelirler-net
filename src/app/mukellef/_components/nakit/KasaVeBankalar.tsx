@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Banknote, Landmark, Plus, Trash2 } from "lucide-react";
+import { Banknote, Landmark, Pencil, Plus, Trash2 } from "lucide-react";
+import { SatirDuzenleModal } from "@/components/panel/SatirDuzenleModal";
+import { BANKA_BORCLARI_STORE_KEY } from "@/lib/banka-borc";
 import { Card } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
 import { useMukellefStore } from "@/lib/mukellef-store";
@@ -22,11 +24,46 @@ interface Hesap {
 }
 
 const SEED: Hesap[] = [
-  { __rowId: "hesap-seed-1", "Hesap Adı": "HALK BANK", Tür: "Banka Hesabı", "Hesap Kodu": "—", IBAN: "—", Bakiye: "1.491.556,20 ₺" },
-  { __rowId: "hesap-seed-2", "Hesap Adı": "HALKBANKASI BEŞİRLİ ŞUBESİ", Tür: "Banka Hesabı", "Hesap Kodu": "1544", IBAN: "TR31 0001 2001 5440 0009 1026 43", Bakiye: "-5.450.557,60 ₺" },
-  { __rowId: "hesap-seed-3", "Hesap Adı": "NAKİT KASA", Tür: "Kasa Hesabı", "Hesap Kodu": "—", IBAN: "—", Bakiye: "-123.826,14 ₺" },
-  { __rowId: "hesap-seed-4", "Hesap Adı": "TEST BANKA", Tür: "Banka Hesabı", "Hesap Kodu": "—", IBAN: "—", Bakiye: "73.484,01 ₺" },
-  { __rowId: "hesap-seed-5", "Hesap Adı": "YAPI KREDİ", Tür: "Banka Hesabı", "Hesap Kodu": "—", IBAN: "—", Bakiye: "787.867,82 ₺" },
+  {
+    __rowId: "hesap-seed-1",
+    "Hesap Adı": "HALK BANK",
+    Tür: "Banka Hesabı",
+    "Hesap Kodu": "—",
+    IBAN: "—",
+    Bakiye: "1.491.556,20 ₺",
+  },
+  {
+    __rowId: "hesap-seed-2",
+    "Hesap Adı": "HALKBANKASI BEŞİRLİ ŞUBESİ",
+    Tür: "Banka Hesabı",
+    "Hesap Kodu": "1544",
+    IBAN: "TR31 0001 2001 5440 0009 1026 43",
+    Bakiye: "-5.450.557,60 ₺",
+  },
+  {
+    __rowId: "hesap-seed-3",
+    "Hesap Adı": "NAKİT KASA",
+    Tür: "Kasa Hesabı",
+    "Hesap Kodu": "—",
+    IBAN: "—",
+    Bakiye: "-123.826,14 ₺",
+  },
+  {
+    __rowId: "hesap-seed-4",
+    "Hesap Adı": "TEST BANKA",
+    Tür: "Banka Hesabı",
+    "Hesap Kodu": "—",
+    IBAN: "—",
+    Bakiye: "73.484,01 ₺",
+  },
+  {
+    __rowId: "hesap-seed-5",
+    "Hesap Adı": "YAPI KREDİ",
+    Tür: "Banka Hesabı",
+    "Hesap Kodu": "—",
+    IBAN: "—",
+    Bakiye: "787.867,82 ₺",
+  },
 ];
 
 function parseTl(value: string) {
@@ -48,6 +85,22 @@ export function KasaVeBankalar() {
   const [acilisTarihi, setAcilisTarihi] = useState("2026-09-23");
 
   const sil = (rowId: string) => store?.deleteExtraRow(STORE_KEY, rowId, seed);
+  const [duzenlenen, setDuzenlenen] = useState<Hesap | null>(null);
+  const duzenlemeyiKaydet = (patch: Record<string, string>) => {
+    if (!duzenlenen || !store) return;
+    const yeniAd = (patch["Hesap Adı"] ?? "").toLocaleUpperCase("tr-TR");
+    const eskiAd = duzenlenen["Hesap Adı"];
+    store.updateExtraRow(STORE_KEY, duzenlenen.__rowId, { ...patch, "Hesap Adı": yeniAd }, seed);
+    // Hesap adı değişirse banka borçlarındaki "Ödeme Hesabı" bağlantısı da güncellenir.
+    if (yeniAd && yeniAd !== eskiAd) {
+      for (const b of store.getExtraRows(BANKA_BORCLARI_STORE_KEY, [])) {
+        if (b["Ödeme Hesabı"] === eskiAd)
+          store.updateExtraRow(BANKA_BORCLARI_STORE_KEY, b.__rowId!, { "Ödeme Hesabı": yeniAd }, []);
+      }
+    }
+    store.pushToast("Hesap güncellendi.", "success");
+    setDuzenlenen(null);
+  };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,7 +113,7 @@ export function KasaVeBankalar() {
       STORE_KEY,
       {
         __rowId: `hesap-${Date.now()}`,
-        "Hesap Adı": hesapAdi.trim().toUpperCase(),
+        "Hesap Adı": hesapAdi.trim().toLocaleUpperCase("tr-TR"),
         Tür: hesapTuru,
         "Hesap Kodu": hesapKodu.trim() || "—",
         IBAN: "—",
@@ -114,18 +167,31 @@ export function KasaVeBankalar() {
                   </td>
                   <td className="px-5 py-2.5 text-muted-text">{r["Hesap Kodu"]}</td>
                   <td className="px-5 py-2.5 text-muted-text">{r.IBAN}</td>
-                  <td className={`px-5 py-2.5 text-right font-semibold ${bakiyeSayi < 0 ? "text-destructive-text" : "text-success-text"}`}>
+                  <td
+                    className={`px-5 py-2.5 text-right font-semibold ${bakiyeSayi < 0 ? "text-destructive-text" : "text-success-text"}`}
+                  >
                     {r.Bakiye}
                   </td>
                   <td className="px-5 py-2.5 text-right">
-                    <button
-                      type="button"
-                      onClick={() => sil(r.__rowId)}
-                      aria-label={`${r["Hesap Adı"]} sil`}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-destructive-bg hover:text-destructive-text"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    <div className="flex justify-end gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setDuzenlenen(r)}
+                        aria-label={`${r["Hesap Adı"]} düzenle`}
+                        title="Düzenle"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-primary/10 hover:text-primary"
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => sil(r.__rowId)}
+                        aria-label={`${r["Hesap Adı"]} sil`}
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-destructive-bg hover:text-destructive-text"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               );
@@ -165,11 +231,22 @@ export function KasaVeBankalar() {
               </label>
               <label className="flex flex-col gap-1.5 text-sm">
                 <span className="font-medium text-foreground">Açılış Bakiyesi</span>
-                <input type="number" step={0.01} value={acilisBakiyesi} onChange={(e) => setAcilisBakiyesi(e.target.value)} className={inputClass} />
+                <input
+                  type="number"
+                  step={0.01}
+                  value={acilisBakiyesi}
+                  onChange={(e) => setAcilisBakiyesi(e.target.value)}
+                  className={inputClass}
+                />
               </label>
               <label className="flex flex-col gap-1.5 text-sm sm:col-span-2">
                 <span className="font-medium text-foreground">Açılış Bakiyesi Tarihi</span>
-                <input type="date" value={acilisTarihi} onChange={(e) => setAcilisTarihi(e.target.value)} className={inputClass} />
+                <input
+                  type="date"
+                  value={acilisTarihi}
+                  onChange={(e) => setAcilisTarihi(e.target.value)}
+                  className={inputClass}
+                />
               </label>
             </div>
             <button type="submit" className={primaryButtonClass}>
@@ -178,6 +255,21 @@ export function KasaVeBankalar() {
             </button>
           </form>
         </Modal>
+      ) : null}
+      {duzenlenen ? (
+        <SatirDuzenleModal
+          baslik="Hesabı Düzenle"
+          satir={duzenlenen}
+          alanlar={[
+            { key: "Hesap Adı", label: "Hesap Adı", zorunlu: true, genis: true },
+            { key: "Tür", label: "Hesap Türü", tur: "secim", secenekler: HESAP_TURU_OPTIONS, zorunlu: true },
+            { key: "Hesap Kodu", label: "Hesap Kodu" },
+            { key: "IBAN", label: "IBAN", genis: true, placeholder: "TR.." },
+            { key: "Bakiye", label: "Bakiye", tur: "para" },
+          ]}
+          onKaydet={duzenlemeyiKaydet}
+          onClose={() => setDuzenlenen(null)}
+        />
       ) : null}
     </Card>
   );

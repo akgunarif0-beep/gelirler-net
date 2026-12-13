@@ -1,14 +1,16 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronRight, Receipt } from "lucide-react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ChevronRight, Pencil, Receipt } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Toggle } from "@/components/ui/Toggle";
 import { KategoriSecici } from "@/components/panel/KategoriSecici";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { KATEGORILER, seedRowsFor } from "../tanimlar/Filtreler";
 import { PROJE_TANIMLARI_SEED, PROJE_TANIMLARI_STORE_KEY } from "../tanimlar/ProjeTanimlari";
-import { inputClass, primaryButtonClass } from "../tanimlar/shared";
+import { inputClass, primaryButtonClass, secondaryButtonClass } from "../tanimlar/shared";
 
 export const GIDER_LISTESI_STORE_KEY = "giderler/gider-listesi";
 
@@ -43,30 +45,59 @@ function toTrDate(value: string) {
   return d.toLocaleDateString("tr-TR");
 }
 
+export function giderDuzenleLinki(rowId: string) {
+  return `/mukellef/gider/gider-ekle?duzenle=${encodeURIComponent(rowId)}`;
+}
+
+/** "1.234,56 ₺" → 1234.56 */
+const tlCoz = (s?: string) => {
+  const t = (s ?? "").replace(/[^\d.,]/g, "");
+  if (!t) return 0;
+  const n = t.includes(",") ? Number(t.replace(/\./g, "").replace(",", ".")) : Number(t);
+  return Number.isFinite(n) ? n : 0;
+};
+/** "14.12.2026" → "2026-12-14T12:00" */
+const trdenInput = (s?: string) => {
+  const m = /^(\d{2})\.(\d{2})\.(\d{4})/.exec(s ?? "");
+  return m ? `${m[3]}-${m[2]}-${m[1]}T12:00` : "";
+};
+const bosDegil = (v?: string) => (v && v !== "—" ? v : "");
+
 export function GiderEkle() {
+  const duzenleId = useSearchParams().get("duzenle");
+  return <GiderFormu key={duzenleId ?? "yeni"} duzenleId={duzenleId} />;
+}
+
+function GiderFormu({ duzenleId }: { duzenleId: string | null }) {
   const store = useMukellefStore();
+  const router = useRouter();
+  const [d] = useState(() =>
+    duzenleId ? (store?.getExtraRows(GIDER_LISTESI_STORE_KEY, SEED_GIDERLER) ?? []).find((r) => r.__rowId === duzenleId) : undefined,
+  );
 
   const etiketSeed = useMemo(() => seedRowsFor(KATEGORILER.find((k) => k.slug === "genel")!), []);
   const etiketRows = store?.getExtraRows("tanimlar/filtreler/genel", etiketSeed) ?? etiketSeed;
   const projeRows = store?.getExtraRows(PROJE_TANIMLARI_STORE_KEY, PROJE_TANIMLARI_SEED) ?? PROJE_TANIMLARI_SEED;
 
-  const [tutar, setTutar] = useState("");
-  const [aciklama, setAciklama] = useState("");
-  const [gideTarihi, setGiderTarihi] = useState(nowLocalInput());
-  const [kdvOran, setKdvOran] = useState(String(KDV_ORANLARI[2].oran));
-  const [kdvTutari, setKdvTutari] = useState("");
-  const [odemeDurumu, setOdemeDurumu] = useState(ODEME_DURUMU_OPTIONS[0]);
-  const [raporlaraYansit, setRaporlaraYansit] = useState(false);
-  const [odenecekTarih, setOdenecekTarih] = useState(nowLocalInput());
+  const [tutar, setTutar] = useState(d ? String(tlCoz(d.Tutar) || "") : "");
+  const [aciklama, setAciklama] = useState(bosDegil(d?.Açıklama));
+  const [gideTarihi, setGiderTarihi] = useState(
+    d ? d.__tarihSaat || (d.__tarih ? `${d.__tarih.slice(0, 10)}T12:00` : trdenInput(d.Tarih)) || nowLocalInput() : nowLocalInput(),
+  );
+  const [kdvOran, setKdvOran] = useState(d?.__kdvOran ?? String(KDV_ORANLARI[2].oran));
+  const [kdvTutari, setKdvTutari] = useState(d && bosDegil(d["KDV Tutarı"]) ? String(tlCoz(d["KDV Tutarı"])) : "");
+  const [odemeDurumu, setOdemeDurumu] = useState(d && ODEME_DURUMU_OPTIONS.includes(d.Ödeme) ? d.Ödeme : ODEME_DURUMU_OPTIONS[0]);
+  const [raporlaraYansit, setRaporlaraYansit] = useState(d?.__raporlaraYansit === "Evet");
+  const [odenecekTarih, setOdenecekTarih] = useState(trdenInput(d?.["Ödeme Tarihi"]) || nowLocalInput());
 
-  const [kategori, setKategori] = useState("");
-  const [etiket, setEtiket] = useState("");
-  const [proje, setProje] = useState("");
+  const [kategori, setKategori] = useState(bosDegil(d?.Kategori));
+  const [etiket, setEtiket] = useState(bosDegil(d?.Etiket));
+  const [proje, setProje] = useState(d?.__proje ?? "");
 
-  const [digerAcik, setDigerAcik] = useState(false);
-  const [fisNo, setFisNo] = useState("");
-  const [cari, setCari] = useState("");
-  const [isEmriNo, setIsEmriNo] = useState("");
+  const [digerAcik, setDigerAcik] = useState(!!(d && (bosDegil(d["Fiş No"]) || bosDegil(d.Cari) || d.__isEmriNo)));
+  const [fisNo, setFisNo] = useState(bosDegil(d?.["Fiş No"]));
+  const [cari, setCari] = useState(bosDegil(d?.Cari));
+  const [isEmriNo, setIsEmriNo] = useState(d?.__isEmriNo ?? "");
 
   const onKdvOranChange = (value: string) => {
     setKdvOran(value);
@@ -92,10 +123,7 @@ export function GiderEkle() {
     }
     const odemeBadge = odemeDurumu;
     const bakiye = odemeDurumu === "Ödendi" ? "0,00 ₺" : `${tutarSayi.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺`;
-    store?.addExtraRow(
-      GIDER_LISTESI_STORE_KEY,
-      {
-        __rowId: `gider-${Date.now()}`,
+    const kayit: Record<string, string> = {
         Tarih: toTrDate(gideTarihi),
         "Fiş No": fisNo.trim() || "—",
         Cari: cari || "—",
@@ -109,9 +137,18 @@ export function GiderEkle() {
         __proje: proje,
         "KDV Tutarı": Number(kdvTutari) > 0 ? `${Number(kdvTutari).toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺` : "—",
         __tarih: String(gideTarihi).slice(0, 10),
-      },
-      SEED_GIDERLER,
-    );
+        __tarihSaat: gideTarihi,
+        __kdvOran: kdvOran,
+        __isEmriNo: isEmriNo.trim(),
+        __raporlaraYansit: raporlaraYansit ? "Evet" : "Hayır",
+    };
+    if (d) {
+      store?.updateExtraRow(GIDER_LISTESI_STORE_KEY, d.__rowId!, kayit, SEED_GIDERLER);
+      store?.pushToast("Gider kaydı güncellendi.", "success");
+      router.push("/mukellef/gider/gider-listesi");
+      return;
+    }
+    store?.addExtraRow(GIDER_LISTESI_STORE_KEY, { __rowId: `gider-${Date.now()}`, ...kayit }, SEED_GIDERLER);
     store?.pushToast("Gider kaydı oluşturuldu.", "success");
     setTutar("");
     setAciklama("");
@@ -126,6 +163,29 @@ export function GiderEkle() {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4 pb-4">
+      {duzenleId ? (
+        <div
+          className={
+            d
+              ? "flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 text-sm"
+              : "rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900"
+          }
+        >
+          {d ? (
+            <>
+              <span className="flex items-center gap-2 font-semibold text-foreground">
+                <Pencil size={14} className="text-primary" />
+                Gider düzenleniyor: {bosDegil(d.Cari) || bosDegil(d.Açıklama) || d.Tarih}
+              </span>
+              <Link href="/mukellef/gider/gider-ekle" className="text-xs font-semibold text-primary hover:underline">
+                Yeni gider ekle
+              </Link>
+            </>
+          ) : (
+            "Düzenlenecek gider bulunamadı; kaydederseniz yeni gider olarak eklenir."
+          )}
+        </div>
+      ) : null}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="flex flex-col gap-1">
           <h3 className="text-sm font-bold text-foreground">Ödeme ve Tutar Bilgileri</h3>
@@ -284,10 +344,15 @@ export function GiderEkle() {
         </Card>
       </div>
 
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        {d ? (
+          <button type="button" onClick={() => router.back()} className={secondaryButtonClass}>
+            Vazgeç
+          </button>
+        ) : null}
         <button type="submit" className={primaryButtonClass}>
           <Receipt size={13} />
-          Kaydet
+          {d ? "Değişiklikleri Kaydet" : "Kaydet"}
         </button>
       </div>
     </form>

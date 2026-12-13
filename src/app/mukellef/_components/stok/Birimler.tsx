@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Ruler, Trash2 } from "lucide-react";
+import { Plus, Ruler, Trash2, Pencil } from "lucide-react";
+import { SatirDuzenleModal } from "@/components/panel/SatirDuzenleModal";
+import { STOK_LISTESI_STORE_KEY, buildSeedStokRows } from "./StokKartiEkle";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
@@ -97,6 +99,23 @@ export function Birimler() {
   };
 
   const sil = (rowId: string) => store?.deleteExtraRow(BIRIMLER_STORE_KEY, rowId, seed);
+  const [duzenlenen, setDuzenlenen] = useState<Record<string, string> | null>(null);
+  const duzenlemeyiKaydet = (patch: Record<string, string>) => {
+    if (!duzenlenen || !store) return;
+    store.updateExtraRow(BIRIMLER_STORE_KEY, duzenlenen.__rowId!, patch, seed);
+    const eskiAd = duzenlenen["Birim Adı"];
+    const yeniAd = patch["Birim Adı"];
+    if (yeniAd && yeniAd !== eskiAd) {
+      // Ad değişince bu birimı kullanan stok kartları da güncellenir.
+      const stokSeed = buildSeedStokRows();
+      for (const k of store.getExtraRows(STOK_LISTESI_STORE_KEY, stokSeed)) {
+        if (k["Birim"] === eskiAd)
+          store.updateExtraRow(STOK_LISTESI_STORE_KEY, k.__rowId!, { Birim: yeniAd }, stokSeed);
+      }
+    }
+    store.pushToast("Kayıt güncellendi.", "success");
+    setDuzenlenen(null);
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -128,11 +147,16 @@ export function Birimler() {
                 <table className="w-full border-collapse text-sm">
                   <thead>
                     <tr className="bg-muted-bg">
-                      {["Birim Adı", "Kısaltma", "GİB Kodu", "Çarpan1", "Çarpan2", "Anabirim", "Sıra", "Durum", ""].map((h) => (
-                        <th key={h} className="whitespace-nowrap px-4 py-2 text-left text-xs font-semibold text-muted-text">
-                          {h}
-                        </th>
-                      ))}
+                      {["Birim Adı", "Kısaltma", "GİB Kodu", "Çarpan1", "Çarpan2", "Anabirim", "Sıra", "Durum", ""].map(
+                        (h) => (
+                          <th
+                            key={h}
+                            className="whitespace-nowrap px-4 py-2 text-left text-xs font-semibold text-muted-text"
+                          >
+                            {h}
+                          </th>
+                        ),
+                      )}
                     </tr>
                   </thead>
                   <tbody>
@@ -148,13 +172,21 @@ export function Birimler() {
                         .sort((a, b) => Number(a.Sıra) - Number(b.Sıra))
                         .map((r) => (
                           <tr key={r.__rowId} className="border-t border-border hover:bg-muted-bg/50">
-                            <td className="whitespace-nowrap px-4 py-2 font-medium text-foreground">{r["Birim Adı"]}</td>
+                            <td className="whitespace-nowrap px-4 py-2 font-medium text-foreground">
+                              {r["Birim Adı"]}
+                            </td>
                             <td className="whitespace-nowrap px-4 py-2 text-muted-text">{r.Kısaltma}</td>
-                            <td className="whitespace-nowrap px-4 py-2 font-mono text-xs text-foreground">{r["GİB Kodu"] ?? "—"}</td>
+                            <td className="whitespace-nowrap px-4 py-2 font-mono text-xs text-foreground">
+                              {r["GİB Kodu"] ?? "—"}
+                            </td>
                             <td className="whitespace-nowrap px-4 py-2 text-muted-text">{r.Çarpan1}</td>
                             <td className="whitespace-nowrap px-4 py-2 text-muted-text">{r.Çarpan2}</td>
                             <td className="whitespace-nowrap px-4 py-2">
-                              {r.Anabirim === "Evet" ? <Badge tone="info">Anabirim</Badge> : <span className="text-muted-text">—</span>}
+                              {r.Anabirim === "Evet" ? (
+                                <Badge tone="info">Anabirim</Badge>
+                              ) : (
+                                <span className="text-muted-text">—</span>
+                              )}
                             </td>
                             <td className="whitespace-nowrap px-4 py-2 text-muted-text">{r.Sıra}</td>
                             <td className="whitespace-nowrap px-4 py-2">
@@ -162,14 +194,25 @@ export function Birimler() {
                             </td>
                             <td className="whitespace-nowrap px-4 py-2 text-right">
                               {r.__rowId?.startsWith("birim-seed-") ? null : (
-                                <button
-                                  type="button"
-                                  onClick={() => sil(r.__rowId!)}
-                                  aria-label="Sil"
-                                  className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-destructive-bg hover:text-destructive-text"
-                                >
-                                  <Trash2 size={14} />
-                                </button>
+                                <div className="flex justify-end gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => setDuzenlenen(r)}
+                                    aria-label="Düzenle"
+                                    title="Düzenle"
+                                    className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-primary/10 hover:text-primary"
+                                  >
+                                    <Pencil size={14} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => sil(r.__rowId!)}
+                                    aria-label="Sil"
+                                    className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-destructive-bg hover:text-destructive-text"
+                                  >
+                                    <Trash2 size={14} />
+                                  </button>
+                                </div>
                               )}
                             </td>
                           </tr>
@@ -198,11 +241,21 @@ export function Birimler() {
             </label>
             <label className="flex flex-col gap-1 text-xs font-semibold text-muted-text">
               Birim Adı
-              <input value={ad} onChange={(e) => setAd(e.target.value)} placeholder="Örn. Paket" className={inputClass} />
+              <input
+                value={ad}
+                onChange={(e) => setAd(e.target.value)}
+                placeholder="Örn. Paket"
+                className={inputClass}
+              />
             </label>
             <label className="flex flex-col gap-1 text-xs font-semibold text-muted-text">
               Kısaltma
-              <input value={kisaltma} onChange={(e) => setKisaltma(e.target.value)} placeholder="Örn. Pk" className={inputClass} />
+              <input
+                value={kisaltma}
+                onChange={(e) => setKisaltma(e.target.value)}
+                placeholder="Örn. Pk"
+                className={inputClass}
+              />
             </label>
             <label className="flex flex-col gap-1 text-xs font-semibold text-muted-text">
               GİB Birim Kodu
@@ -245,6 +298,25 @@ export function Birimler() {
             </div>
           </div>
         </Modal>
+      ) : null}
+      {duzenlenen ? (
+        <SatirDuzenleModal
+          baslik="Birimi Düzenle"
+          satir={duzenlenen}
+          alanlar={[
+            { key: "Birim Seti", label: "Birim Seti", tur: "secim", secenekler: BIRIM_SETI_OPTIONS, zorunlu: true },
+            { key: "Birim Adı", label: "Birim Adı", zorunlu: true },
+            { key: "Kısaltma", label: "Kısaltma" },
+            { key: "GİB Kodu", label: "GİB Kodu", placeholder: "Ör. C62" },
+            { key: "Çarpan1", label: "Çarpan 1", tur: "sayi" },
+            { key: "Çarpan2", label: "Çarpan 2", tur: "sayi" },
+            { key: "Anabirim", label: "Anabirim", tur: "secim", secenekler: ["Evet", "Hayır"], zorunlu: true },
+            { key: "Sıra", label: "Sıra", tur: "sayi" },
+            { key: "Durum", label: "Durum", tur: "secim", secenekler: ["Aktif", "Pasif"], zorunlu: true },
+          ]}
+          onKaydet={duzenlemeyiKaydet}
+          onClose={() => setDuzenlenen(null)}
+        />
       ) : null}
     </div>
   );

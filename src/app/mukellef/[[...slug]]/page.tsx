@@ -261,13 +261,17 @@ export default async function MukellefPage({
 
     const docModule = getDocumentModule(category, item);
     if (docModule) {
-      if (sub === "yeni") {
+      if (sub === "yeni" || sub === "duzenle") {
         if (!docModule.createForm) notFound();
+        const duzenleId = sub === "duzenle" ? slug[3] : undefined;
+        if (sub === "duzenle" && !duzenleId) notFound();
         return (
           <DocumentCreateForm
+            key={duzenleId ?? "yeni"}
             config={docModule}
             listTitle={entry.item?.label ?? entry.category.label}
             listHref={`/mukellef/${category}/${item}`}
+            duzenleId={duzenleId}
           />
         );
       }

@@ -2,13 +2,13 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { FileDown, Plus, Search, Trash2 } from "lucide-react";
+import { FileDown, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { KategoriSecici } from "@/components/panel/KategoriSecici";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { downloadCsv } from "@/lib/utils";
-import { GIDER_LISTESI_STORE_KEY, SEED_GIDERLER } from "./GiderEkle";
+import { GIDER_LISTESI_STORE_KEY, SEED_GIDERLER, giderDuzenleLinki } from "./GiderEkle";
 
 const GIDER_LISTESI_COLUMNS = [
   { key: "Tarih", label: "Tarih" },
@@ -172,6 +172,14 @@ export function GiderListesi() {
                     {giderDurumu(r)}
                   </Badge>
                 </button>
+                <Link
+                  href={giderDuzenleLinki(r.__rowId)}
+                  aria-label="Düzenle"
+                  title="Düzenle"
+                  className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-primary/10 hover:text-primary"
+                >
+                  <Pencil size={14} />
+                </Link>
                 <button
                   type="button"
                   onClick={() => sil(r.__rowId)}

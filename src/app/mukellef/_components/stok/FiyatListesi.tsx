@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Pencil } from "lucide-react";
+import { SatirDuzenleModal } from "@/components/panel/SatirDuzenleModal";
 import { DataTable } from "@/components/ui/Table";
 import { Modal } from "@/components/ui/Modal";
 import { Toggle } from "@/components/ui/Toggle";
@@ -92,6 +93,13 @@ export function FiyatListesi() {
   };
 
   const sil = (rowId: string) => store?.deleteExtraRow(FIYAT_LISTESI_STOK_STORE_KEY, rowId, seed);
+  const [duzenlenen, setDuzenlenen] = useState<Record<string, string> | null>(null);
+  const duzenlemeyiKaydet = (patch: Record<string, string>) => {
+    if (!duzenlenen || !store) return;
+    store.updateExtraRow(FIYAT_LISTESI_STOK_STORE_KEY, duzenlenen.__rowId!, patch, seed);
+    store.pushToast("Kayıt güncellendi.", "success");
+    setDuzenlenen(null);
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -112,14 +120,25 @@ export function FiyatListesi() {
         emptyMessage="Fiyat Listesi Kaydı Bulunamadı."
         renderRowActions={(r) =>
           r.__rowId?.startsWith("fl-seed-") ? null : (
-            <button
-              type="button"
-              onClick={() => sil(r.__rowId!)}
-              aria-label="Sil"
-              className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-destructive-bg hover:text-destructive-text"
-            >
-              <Trash2 size={14} />
-            </button>
+            <div className="flex justify-end gap-1">
+              <button
+                type="button"
+                onClick={() => setDuzenlenen(r)}
+                aria-label="Düzenle"
+                title="Düzenle"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-primary/10 hover:text-primary"
+              >
+                <Pencil size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={() => sil(r.__rowId!)}
+                aria-label="Sil"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-destructive-bg hover:text-destructive-text"
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
           )
         }
       />
@@ -129,7 +148,12 @@ export function FiyatListesi() {
           <div className="flex flex-col gap-3">
             <label className="flex flex-col gap-1 text-xs font-semibold text-muted-text">
               Liste Adı
-              <input value={ad} onChange={(e) => setAd(e.target.value)} placeholder="Örn. Bayi Fiyat Listesi" className={inputClass} />
+              <input
+                value={ad}
+                onChange={(e) => setAd(e.target.value)}
+                placeholder="Örn. Bayi Fiyat Listesi"
+                className={inputClass}
+              />
             </label>
             <label className="flex flex-col gap-1 text-xs font-semibold text-muted-text">
               Liste Tipi
@@ -168,6 +192,21 @@ export function FiyatListesi() {
             </div>
           </div>
         </Modal>
+      ) : null}
+      {duzenlenen ? (
+        <SatirDuzenleModal
+          baslik="Fiyat Listesini Düzenle"
+          satir={duzenlenen}
+          alanlar={[
+            { key: "Liste Adı", label: "Liste Adı", zorunlu: true, genis: true },
+            { key: "Liste Tipi", label: "Liste Tipi", tur: "secim", secenekler: LISTE_TIPI_OPTIONS, zorunlu: true },
+            { key: "İskonto Oranı", label: "İskonto Oranı", placeholder: "%0" },
+            { key: "Liste Sırası", label: "Liste Sırası", tur: "sayi" },
+            { key: "Durum", label: "Durum", tur: "secim", secenekler: ["Aktif", "Pasif"], zorunlu: true },
+          ]}
+          onKaydet={duzenlemeyiKaydet}
+          onClose={() => setDuzenlenen(null)}
+        />
       ) : null}
     </div>
   );

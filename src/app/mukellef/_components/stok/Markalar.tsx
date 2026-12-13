@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { ImagePlus, Plus, Search, Tag, Trash2 } from "lucide-react";
+import { ImagePlus, Plus, Search, Tag, Trash2, Pencil } from "lucide-react";
+import { SatirDuzenleModal } from "@/components/panel/SatirDuzenleModal";
+import { STOK_LISTESI_STORE_KEY, buildSeedStokRows } from "./StokKartiEkle";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
@@ -76,6 +78,23 @@ export function Markalar() {
   };
 
   const sil = (rowId: string) => store?.deleteExtraRow(MARKALAR_STORE_KEY, rowId, seed);
+  const [duzenlenen, setDuzenlenen] = useState<Record<string, string> | null>(null);
+  const duzenlemeyiKaydet = (patch: Record<string, string>) => {
+    if (!duzenlenen || !store) return;
+    store.updateExtraRow(MARKALAR_STORE_KEY, duzenlenen.__rowId!, patch, seed);
+    const eskiAd = duzenlenen["Marka Adı"];
+    const yeniAd = patch["Marka Adı"];
+    if (yeniAd && yeniAd !== eskiAd) {
+      // Ad değişince bu markaı kullanan stok kartları da güncellenir.
+      const stokSeed = buildSeedStokRows();
+      for (const k of store.getExtraRows(STOK_LISTESI_STORE_KEY, stokSeed)) {
+        if (k["Marka"] === eskiAd)
+          store.updateExtraRow(STOK_LISTESI_STORE_KEY, k.__rowId!, { Marka: yeniAd }, stokSeed);
+      }
+    }
+    store.pushToast("Kayıt güncellendi.", "success");
+    setDuzenlenen(null);
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -120,14 +139,25 @@ export function Markalar() {
               </div>
               <div className="flex flex-col items-end gap-2">
                 <Badge tone={r.Durum === "Aktif" ? "success" : "muted"}>{r.Durum}</Badge>
-                <button
-                  type="button"
-                  onClick={() => sil(r.__rowId!)}
-                  aria-label="Sil"
-                  className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-destructive-bg hover:text-destructive-text"
-                >
-                  <Trash2 size={14} />
-                </button>
+                <div className="flex justify-end gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setDuzenlenen(r)}
+                    aria-label="Düzenle"
+                    title="Düzenle"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-primary/10 hover:text-primary"
+                  >
+                    <Pencil size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => sil(r.__rowId!)}
+                    aria-label="Sil"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-destructive-bg hover:text-destructive-text"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
               </div>
             </Card>
           ))}
@@ -154,7 +184,12 @@ export function Markalar() {
             </div>
             <label className="flex flex-col gap-1 text-xs font-semibold text-muted-text">
               Marka Adı
-              <input value={ad} onChange={(e) => setAd(e.target.value)} placeholder="Örn. Acme" className={inputClass} />
+              <input
+                value={ad}
+                onChange={(e) => setAd(e.target.value)}
+                placeholder="Örn. Acme"
+                className={inputClass}
+              />
             </label>
             <label className="flex flex-col gap-1 text-xs font-semibold text-muted-text">
               Açıklama
@@ -174,6 +209,19 @@ export function Markalar() {
             </div>
           </div>
         </Modal>
+      ) : null}
+      {duzenlenen ? (
+        <SatirDuzenleModal
+          baslik="Markayı Düzenle"
+          satir={duzenlenen}
+          alanlar={[
+            { key: "Marka Adı", label: "Marka Adı", zorunlu: true, genis: true },
+            { key: "Açıklama", label: "Açıklama", tur: "uzun" },
+            { key: "Durum", label: "Durum", tur: "secim", secenekler: ["Aktif", "Pasif"], zorunlu: true },
+          ]}
+          onKaydet={duzenlemeyiKaydet}
+          onClose={() => setDuzenlenen(null)}
+        />
       ) : null}
     </div>
   );

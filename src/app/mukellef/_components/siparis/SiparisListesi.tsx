@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { FileDown, Plus, Search, Trash2 } from "lucide-react";
+import { FileDown, Plus, Search, Trash2, Pencil } from "lucide-react";
+import { SatirDuzenleModal } from "@/components/panel/SatirDuzenleModal";
+import { CARI_LISTESI_STORE_KEY, buildSeedCariRows } from "../cari/CariEkle";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { useMukellefStore } from "@/lib/mukellef-store";
@@ -37,6 +39,17 @@ export function SiparisListesi() {
   }, [rows, query]);
 
   const sil = (rowId: string) => store?.deleteExtraRow(SIPARIS_LISTESI_STORE_KEY, rowId, seed);
+  const cariSeed = useMemo(() => buildSeedCariRows(), []);
+  const cariAdlari = (store?.getExtraRows(CARI_LISTESI_STORE_KEY, cariSeed) ?? cariSeed)
+    .map((r) => r["Cari Ünvan"])
+    .filter(Boolean);
+  const [duzenlenen, setDuzenlenen] = useState<Record<string, string> | null>(null);
+  const duzenlemeyiKaydet = (patch: Record<string, string>) => {
+    if (!duzenlenen || !store) return;
+    store.updateExtraRow(SIPARIS_LISTESI_STORE_KEY, duzenlenen.__rowId!, patch, seed);
+    store.pushToast("Kayıt güncellendi.", "success");
+    setDuzenlenen(null);
+  };
 
   const exportNow = () => {
     downloadCsv("siparis-listesi.csv", filtered, SIPARIS_LISTESI_COLUMNS);
@@ -94,7 +107,10 @@ export function SiparisListesi() {
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={SIPARIS_LISTESI_COLUMNS.length + 1} className="px-4 py-10 text-center text-sm text-muted-text">
+                <td
+                  colSpan={SIPARIS_LISTESI_COLUMNS.length + 1}
+                  className="px-4 py-10 text-center text-sm text-muted-text"
+                >
                   Sipariş Kaydı Bulunamadı!
                 </td>
               </tr>
@@ -111,14 +127,25 @@ export function SiparisListesi() {
                     <Badge tone={r.Durum === "Taslak" ? "warning" : "success"}>{r.Durum}</Badge>
                   </td>
                   <td className="px-4 py-2.5 text-right">
-                    <button
-                      type="button"
-                      onClick={() => sil(r.__rowId)}
-                      aria-label="Sil"
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-destructive-bg hover:text-destructive-text"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    <div className="flex justify-end gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setDuzenlenen(r)}
+                        aria-label="Düzenle"
+                        title="Düzenle"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-primary/10 hover:text-primary"
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => sil(r.__rowId)}
+                        aria-label="Sil"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-destructive-bg hover:text-destructive-text"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))
@@ -127,6 +154,35 @@ export function SiparisListesi() {
         </table>
       </div>
       <div className="px-5 pb-4 text-xs text-muted-text">Toplam {filtered.length} kayıt.</div>
+      {duzenlenen ? (
+        <SatirDuzenleModal
+          baslik="Siparişi Düzenle"
+          satir={duzenlenen}
+          alanlar={[
+            { key: "Sipariş No", label: "Sipariş No", salt: true },
+            { key: "Tarih", label: "Tarih", tur: "tarih", zorunlu: true },
+            { key: "Cari Hesap", label: "Cari Hesap", tur: "secim", secenekler: cariAdlari, zorunlu: true },
+            {
+              key: "Sipariş Tipi",
+              label: "Sipariş Tipi",
+              tur: "secim",
+              secenekler: ["Satış Siparişi", "Alış Siparişi"],
+            },
+            { key: "Temsilci", label: "Temsilci" },
+            { key: "Tutar", label: "Tutar", tur: "para" },
+            {
+              key: "Durum",
+              label: "Durum",
+              tur: "secim",
+              zorunlu: true,
+              secenekler: ["Taslak", "Onaylandı", "Hazırlanıyor", "Sevk Edildi", "Teslim Edildi", "İptal Edildi"],
+            },
+            { key: "Not", label: "Not", tur: "uzun" },
+          ]}
+          onKaydet={duzenlemeyiKaydet}
+          onClose={() => setDuzenlenen(null)}
+        />
+      ) : null}
     </Card>
   );
 }

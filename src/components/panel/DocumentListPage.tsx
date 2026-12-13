@@ -22,12 +22,14 @@ import {
   Printer,
   CheckCircle2,
   X,
+  Pencil,
 } from "lucide-react";
 import { PageHeading } from "@/components/ui/Card";
 import { SubNavTabs } from "@/components/ui/SubNavTabs";
 import { Modal } from "@/components/ui/Modal";
 import { Badge, StatusBadge } from "@/components/ui/Badge";
 import { OdemeDurumuSecici, tutarCoz, type OdemeSecimi } from "./OdemeDurumuSecici";
+import { STOK_YONU, belgeStokunuGuncelle } from "./belge-stok";
 import { GECIKMIS, bugunIso, odemeDurumu, odemeEtiketi, odemeFiltreSecenekleri, odemeTonu, odemeYonu } from "@/lib/odeme-durumu";
 import { downloadCsv, cn } from "@/lib/utils";
 import { useMukellefStore } from "@/lib/mukellef-store";
@@ -248,7 +250,27 @@ export function DocumentListPage({
     setViewRow((prev) => (prev ? { ...prev, ...patch } : prev));
   };
 
+  /** Silinen faturanın stok hareketleri geri alınır. */
+  const stokGeriAl = (rowId: string) => {
+    if (!store || !STOK_YONU[config.key]) return;
+    const r = hamRows.find((x) => x.__rowId === rowId);
+    if (!r) return;
+    const no = r.faturaNo && r.faturaNo !== "—" ? r.faturaNo : "";
+    belgeStokunuGuncelle(store, {
+      moduleKey: config.key,
+      docNoun: config.docNoun,
+      belgeId: rowId,
+      eskiNo: no || undefined,
+      yeniNo: no,
+      cari: r.musteri ?? "",
+      kalemler: null,
+    });
+  };
+
+  const [silinecek, setSilinecek] = useState<string | null>(null);
   const deleteRow = (rowId: string) => {
+    stokGeriAl(rowId);
+    setSilinecek(null);
     store?.deleteDocumentRow(config.key, rowId);
     setSelected((prev) => {
       const next = new Set(prev);
@@ -259,7 +281,10 @@ export function DocumentListPage({
 
   const deleteSelected = () => {
     const count = selected.size;
-    selected.forEach((id) => store?.deleteDocumentRow(config.key, id));
+    selected.forEach((id) => {
+      stokGeriAl(id);
+      store?.deleteDocumentRow(config.key, id);
+    });
     setSelected(new Set());
     store?.pushToast(`${count} kayıt silindi.`, "info");
   };
@@ -713,14 +738,37 @@ export function DocumentListPage({
                       >
                         <Eye size={14} />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => deleteRow(row.__rowId)}
-                        aria-label="Sil"
-                        className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-destructive-bg hover:text-destructive-text"
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                      {config.createForm ? (
+                        <Link
+                          href={`${basePath}/${itemSlug}/duzenle/${row.__rowId}`}
+                          aria-label="Düzenle"
+                          title="Düzenle"
+                          className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-primary/10 hover:text-primary"
+                        >
+                          <Pencil size={14} />
+                        </Link>
+                      ) : null}
+                      {silinecek === row.__rowId ? (
+                        <button
+                          type="button"
+                          onClick={() => deleteRow(row.__rowId)}
+                          onBlur={() => setSilinecek(null)}
+                          autoFocus
+                          className="h-7 rounded-lg bg-destructive px-2 text-[11px] font-semibold text-white"
+                        >
+                          Sil?
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setSilinecek(row.__rowId)}
+                          aria-label="Sil"
+                          title="Sil"
+                          className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-destructive-bg hover:text-destructive-text"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -860,6 +908,15 @@ export function DocumentListPage({
                 <FileText size={13} />
                 PDF Olarak Görüntüle
               </button>
+            ) : null}
+            {config.createForm ? (
+              <Link
+                href={`${basePath}/${itemSlug}/duzenle/${viewRow.__rowId}`}
+                className="flex items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1B3696]"
+              >
+                <Pencil size={13} />
+                Düzenle
+              </Link>
             ) : null}
             {config.incomingInvoiceWorkflow ? (
               <GelenFaturaKabulPaneli row={viewRow} onRowPatched={patchViewRow} />

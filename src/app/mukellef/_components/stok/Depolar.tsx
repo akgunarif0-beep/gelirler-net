@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Trash2, Warehouse } from "lucide-react";
+import { Plus, Trash2, Warehouse, Pencil } from "lucide-react";
+import { SatirDuzenleModal } from "@/components/panel/SatirDuzenleModal";
+import { STOK_LISTESI_STORE_KEY, buildSeedStokRows } from "./StokKartiEkle";
 import { DataTable } from "@/components/ui/Table";
 import { Modal } from "@/components/ui/Modal";
 import { Toggle } from "@/components/ui/Toggle";
@@ -95,6 +97,22 @@ export function Depolar() {
   };
 
   const sil = (rowId: string) => store?.deleteExtraRow(DEPOLAR_STOK_STORE_KEY, rowId, seed);
+  const [duzenlenen, setDuzenlenen] = useState<Record<string, string> | null>(null);
+  const duzenlemeyiKaydet = (patch: Record<string, string>) => {
+    if (!duzenlenen || !store) return;
+    store.updateExtraRow(DEPOLAR_STOK_STORE_KEY, duzenlenen.__rowId!, patch, seed);
+    const eskiAd = duzenlenen["Depo Adı"];
+    const yeniAd = patch["Depo Adı"];
+    if (yeniAd && yeniAd !== eskiAd) {
+      // Ad değişince bu depoı kullanan stok kartları da güncellenir.
+      const stokSeed = buildSeedStokRows();
+      for (const k of store.getExtraRows(STOK_LISTESI_STORE_KEY, stokSeed)) {
+        if (k["Depo"] === eskiAd) store.updateExtraRow(STOK_LISTESI_STORE_KEY, k.__rowId!, { Depo: yeniAd }, stokSeed);
+      }
+    }
+    store.pushToast("Kayıt güncellendi.", "success");
+    setDuzenlenen(null);
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -115,14 +133,25 @@ export function Depolar() {
         emptyMessage="Depo Kaydı Bulunamadı."
         renderRowActions={(r) =>
           r.__rowId?.startsWith("depo-seed-") ? null : (
-            <button
-              type="button"
-              onClick={() => sil(r.__rowId!)}
-              aria-label="Sil"
-              className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-destructive-bg hover:text-destructive-text"
-            >
-              <Trash2 size={14} />
-            </button>
+            <div className="flex justify-end gap-1">
+              <button
+                type="button"
+                onClick={() => setDuzenlenen(r)}
+                aria-label="Düzenle"
+                title="Düzenle"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-primary/10 hover:text-primary"
+              >
+                <Pencil size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={() => sil(r.__rowId!)}
+                aria-label="Sil"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-destructive-bg hover:text-destructive-text"
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
           )
         }
       />
@@ -136,7 +165,12 @@ export function Depolar() {
             </div>
             <label className="flex flex-col gap-1 text-xs font-semibold text-muted-text">
               Depo Adı
-              <input value={ad} onChange={(e) => setAd(e.target.value)} placeholder="Örn. Merkez Depo" className={inputClass} />
+              <input
+                value={ad}
+                onChange={(e) => setAd(e.target.value)}
+                placeholder="Örn. Merkez Depo"
+                className={inputClass}
+              />
             </label>
             <label className="flex flex-col gap-1 text-xs font-semibold text-muted-text">
               Şehir
@@ -174,6 +208,23 @@ export function Depolar() {
             </div>
           </div>
         </Modal>
+      ) : null}
+      {duzenlenen ? (
+        <SatirDuzenleModal
+          baslik="Depoyu Düzenle"
+          satir={duzenlenen}
+          alanlar={[
+            { key: "Depo Kodu", label: "Depo Kodu", salt: true },
+            { key: "Depo Adı", label: "Depo Adı", zorunlu: true },
+            { key: "Şehir", label: "Şehir", tur: "secim", secenekler: CITY_OPTIONS },
+            { key: "İlçe", label: "İlçe" },
+            { key: "Yetkili", label: "Yetkili" },
+            { key: "Telefon", label: "Telefon" },
+            { key: "Durum", label: "Durum", tur: "secim", secenekler: ["Aktif", "Pasif"], zorunlu: true },
+          ]}
+          onKaydet={duzenlemeyiKaydet}
+          onClose={() => setDuzenlenen(null)}
+        />
       ) : null}
     </div>
   );

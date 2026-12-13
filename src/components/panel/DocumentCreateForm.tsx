@@ -18,6 +18,7 @@ import {
   CircleAlert,
   TriangleAlert,
   Send,
+  Pencil,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMukellefStore } from "@/lib/mukellef-store";
@@ -43,9 +44,9 @@ import { kurDegeri } from "@/lib/doviz-kuru-yardimci";
 import { isnetIrsaliyeGonder } from "@/lib/isnet-eirsaliye-servisi";
 import { karttanOku } from "@/lib/urun-karti";
 import { STOK_LISTESI_STORE_KEY, buildSeedStokRows } from "@/app/mukellef/_components/stok/StokKartiEkle";
-import { STOK_HAREKETLERI_STORE_KEY } from "@/app/mukellef/_components/stok/DepoHareketleri";
 import { KATEGORILI_FATURA_MODULLERI } from "@/app/mukellef/_components/stok/Kategoriler";
 import { KategoriSecici } from "./KategoriSecici";
+import { STOK_YONU, belgeStokunuGuncelle } from "./belge-stok";
 import { OdemeDurumuSecici, tutarCoz, type OdemeSecimi } from "./OdemeDurumuSecici";
 import { bugunIso, odemeEtiketi, odemeYonu } from "@/lib/odeme-durumu";
 
@@ -95,17 +96,82 @@ interface LineItem {
   stokRowId?: string;
 }
 
-/**
- * Faturanın stok etkisi (muhasebe pratiği): satış faturası ve alış iadesi
- * stoktan düşer; alış faturası ve satış iadesi stoğa girer. İrsaliyeler ve
- * e-belge listeleri stok hareketi üretmez (aynı mal için çift kayıt olmasın).
- */
-const STOK_YONU: Record<string, { yon: 1 | -1; tur: string }> = {
-  "gelirler/satis-faturalari": { yon: -1, tur: "Çıkış" },
-  "gelirler/alis-iade-faturalari": { yon: -1, tur: "Çıkış" },
-  "giderler/alis-faturalari": { yon: 1, tur: "Giriş" },
-  "giderler/satis-iade-faturalari": { yon: 1, tur: "Giriş" },
-};
+/** Düzenleme için belgeyle birlikte saklanan form durumu (`__form`). */
+interface FormKaydi {
+  fields: Record<string, string>;
+  partyType: string;
+  partySelection: string;
+  items: LineItem[];
+  autoCalc: boolean;
+  grupKodu: string;
+  ozelKod: string;
+  kategori: string;
+  notlar: string;
+  odeme: OdemeSecimi;
+}
+
+const bos = (v?: string) => (v && v !== "—" ? v : "");
+
+/** Kayıtlı belgeden form durumunu çıkarır. `__form` yoksa (eski kayıt) satır
+ * alanlarından ve KDV dağılımından özet kalemler üretilir. */
+function formuCoz(r: Record<string, string>, initialFields: Record<string, string>, varsayilanParti: string): FormKaydi & { eski: boolean } {
+  if (r.__form) {
+    try {
+      const f = JSON.parse(r.__form) as FormKaydi;
+      return { ...f, fields: { ...initialFields, ...f.fields }, eski: false };
+    } catch {
+      /* eski kayıt gibi devam */
+    }
+  }
+  const fields = { ...initialFields };
+  const no = bos(r.faturaNo) || bos(r.irsaliyeSeriNo);
+  if ("faturaSeriNo" in fields) fields.faturaSeriNo = no;
+  if ("seriSiraNo" in fields) fields.seriSiraNo = no;
+  if (r.__tarih) {
+    if ("faturaTarihi" in fields) fields.faturaTarihi = `${r.__tarih.slice(0, 10)}T12:00`;
+    if ("belgeTarihi" in fields) fields.belgeTarihi = `${r.__tarih.slice(0, 10)}T12:00`;
+  }
+  if ("vadeTarihi" in fields && r.__vade) fields.vadeTarihi = r.__vade.slice(0, 10);
+  if ("dovizCinsi" in fields && r.__doviz) fields.dovizCinsi = r.__doviz;
+  if ("dovizKuru" in fields && r.__kur) fields.dovizKuru = r.__kur;
+  if ("faturaTipi" in fields && bos(r.faturaTipi)) fields.faturaTipi = r.faturaTipi;
+  let dagilim: Record<string, { matrah: number; kdv: number }> = {};
+  try {
+    dagilim = r.__kdvDagilimi ? JSON.parse(r.__kdvDagilimi) : {};
+  } catch {
+    dagilim = {};
+  }
+  const items: LineItem[] = Object.entries(dagilim).map(([oran, d], i) => ({
+    ...makeEmptyItem(`li-eski-${i}`),
+    urun: `Fatura kalemi (KDV %${oran})`,
+    birim: "Adet",
+    birimFiyat: String(Math.round(d.matrah * 100) / 100),
+    kdvRate: Number(oran) / 100,
+  }));
+  if (!items.length) {
+    items.push({ ...makeEmptyItem("li-eski-0"), urun: "Fatura kalemi", birim: "Adet", birimFiyat: String(Number(r.__matrah) || 0) });
+  }
+  return {
+    fields,
+    partyType: varsayilanParti,
+    partySelection: bos(r.musteri) || bos(r.musteriTedarikci),
+    items,
+    autoCalc: true,
+    grupKodu: bos(r.grupKodu) === "Genel" ? "" : bos(r.grupKodu),
+    ozelKod: bos(r.ozelKod),
+    kategori: r.__kategori ?? "",
+    notlar: bos(r.aciklama),
+    odeme: {
+      kod: r.__odeme === "tam" || r.__odeme === "kismi" ? r.__odeme : "bekliyor",
+      odenen: r.__odeme === "kismi" ? String(Number(r.__odenen) || 0).replace(".", ",") : "",
+      tarih: r.__odemeTarihi || bugunIso(),
+    },
+    eski: true,
+  };
+}
+
+/** Düzenlemede belgenin kendi durumundan gelen (formda olmayan) alanlar korunur. */
+const KORUNAN_ALANLAR = ["durum", "ettn", "iptalItiraz", "muhasebelesmeDurumu", "faturalasma", "kabulDurumu", "faturaTuru"];
 
 const YENI_OZEL_VERGI = "__yeni__";
 const BOS_SATIRLAR: Record<string, string>[] = [];
@@ -135,10 +201,13 @@ export function DocumentCreateForm({
   config,
   listTitle,
   listHref,
+  duzenleId,
 }: {
   config: DocumentModuleConfig;
   listTitle: string;
   listHref: string;
+  /** Verilirse kayıtlı belge açılır ve kaydedince güncellenir. */
+  duzenleId?: string;
 }) {
   const store = useMukellefStore();
   const router = useRouter();
@@ -162,20 +231,27 @@ export function DocumentCreateForm({
     return values;
   }, [form]);
 
+  // Düzenleme: kayıtlı belge bir kez okunur, form durumu ondan başlatılır.
+  const [mevcut] = useState(() =>
+    duzenleId ? store?.getDocumentRows(config.key).find((r) => r.__rowId === duzenleId) : undefined,
+  );
+  const [baslangic] = useState(() => (mevcut ? formuCoz(mevcut, initialFields, form.party.radioOptions[0]) : null));
+  const eskiNo = mevcut ? bos(mevcut.faturaNo) || bos(mevcut.irsaliyeSeriNo) : "";
+
   const [activeTab, setActiveTab] = useState(form.tabs[0].key);
-  const [partyType, setPartyType] = useState(form.party.radioOptions[0]);
-  const [partySelection, setPartySelection] = useState("");
-  const [fields, setFields] = useState<Record<string, string>>(initialFields);
-  const [items, setItems] = useState<LineItem[]>(() => [
+  const [partyType, setPartyType] = useState(baslangic?.partyType ?? form.party.radioOptions[0]);
+  const [partySelection, setPartySelection] = useState(baslangic?.partySelection ?? "");
+  const [fields, setFields] = useState<Record<string, string>>(baslangic?.fields ?? initialFields);
+  const [items, setItems] = useState<LineItem[]>(() => baslangic?.items ?? [
     makeEmptyItem(`li-${formInstanceId}-0`),
   ]);
-  const [autoCalc, setAutoCalc] = useState(true);
-  const [grupKodu, setGrupKodu] = useState("");
-  const [ozelKod, setOzelKod] = useState("");
-  const [kategori, setKategori] = useState("");
+  const [autoCalc, setAutoCalc] = useState(baslangic?.autoCalc ?? true);
+  const [grupKodu, setGrupKodu] = useState(baslangic?.grupKodu ?? "");
+  const [ozelKod, setOzelKod] = useState(baslangic?.ozelKod ?? "");
+  const [kategori, setKategori] = useState(baslangic?.kategori ?? "");
   const odemeYon = odemeYonu(config.key);
-  const [odeme, setOdeme] = useState<OdemeSecimi>(() => ({ kod: "bekliyor", odenen: "", tarih: bugunIso() }));
-  const [notlar, setNotlar] = useState("");
+  const [odeme, setOdeme] = useState<OdemeSecimi>(() => baslangic?.odeme ?? { kod: "bekliyor", odenen: "", tarih: bugunIso() });
+  const [notlar, setNotlar] = useState(baslangic?.notlar ?? "");
 
   // "KDV"nin yanındaki Özel Vergi alanı için hızlı tanım ekleme modalı —
   // satırdan çıkmadan yeni bir vergi tanımlayıp kalıcı olarak kaydedebilme.
@@ -393,41 +469,36 @@ export function DocumentCreateForm({
     }
   };
 
-  /** Fatura kaydedilirken stok takibi açık kartların miktarını günceller ve
-   * Ürün Hareketleri'ne belge numaralı bir satır ekler. */
-  const stokHareketleriniIsle = (belgeNo: string) => {
-    const yon = STOK_YONU[config.key];
-    if (!yon || !store) return;
-    const eksiye: string[] = [];
-    const toplamlar = new Map<string, number>();
-    for (const it of items) {
-      if (!it.stokRowId || !it.urun.trim()) continue;
-      const m = parseNum(it.miktar);
-      if (m > 0) toplamlar.set(it.stokRowId, (toplamlar.get(it.stokRowId) ?? 0) + m);
-    }
-    for (const [rowId, miktar] of toplamlar) {
-      const kayit = urunKartlari.find((x) => x.rowId === rowId);
-      if (!kayit || !kayit.k.stokTakibi || kayit.k.tur !== "Ürün") continue;
-      const yeni = Math.round((kayit.k.stokMiktari + yon.yon * miktar) * 1000) / 1000;
-      if (yeni < 0) eksiye.push(`${kayit.k.ad} (${yeni.toLocaleString("tr-TR")})`);
-      store.updateExtraRow(STOK_LISTESI_STORE_KEY, rowId, { "Stok Miktarı": String(yeni) }, stokSeed);
-      store.addExtraRow(
-        STOK_HAREKETLERI_STORE_KEY,
-        {
-          __rowId: `stok-hareket-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          Tarih: new Date().toLocaleDateString("tr-TR"),
-          "Hareket Türü": yon.tur,
-          Depo: kayit.k.depo || "—",
-          "Ürün Adı": kayit.k.ad,
-          Miktar: String(miktar),
-          "Belge No": belgeNo,
-          Açıklama: `${config.docNoun} — ${partySelection}`,
-        },
-        [],
-      );
-    }
+  /** Belgenin stok etkisini (yeni, düzenlenmiş) uygular; önceki hareketler geri alınır. */
+  const stokuIsle = (belgeId: string, belgeNo: string) => {
+    if (!store || !STOK_YONU[config.key]) return;
+    const eksiye = belgeStokunuGuncelle(store, {
+      moduleKey: config.key,
+      docNoun: config.docNoun,
+      belgeId,
+      eskiNo: eskiNo || undefined,
+      yeniNo: belgeNo,
+      cari: partySelection,
+      kalemler: items.map((it) => ({ stokRowId: it.stokRowId, urun: it.urun, miktar: parseNum(it.miktar) })),
+    });
     if (eksiye.length) {
       store.pushToast(`Stok eksiye düştü: ${eksiye.join(", ")}. Alış faturası veya sayım ile düzeltin.`, "destructive");
+    }
+  };
+
+  /** Yeni belgeyi ekler ya da düzenlenen belgeyi günceller. */
+  const belgeyiYaz = (row: Record<string, string>) => {
+    if (!store) return;
+    if (mevcut) {
+      for (const k of KORUNAN_ALANLAR) {
+        if (mevcut[k] === undefined) continue;
+        // Düzenleme sırasında e-belge yeniden gönderildiyse yeni durum/ETTN geçerlidir.
+        if ((k === "durum" || k === "ettn") && row.ettn && row.ettn !== mevcut.ettn) continue;
+        row[k] = mevcut[k];
+      }
+      store.updateDocumentRow(config.key, mevcut.__rowId, row);
+    } else {
+      store.addDocumentRow(config.key, row);
     }
   };
 
@@ -478,10 +549,10 @@ export function DocumentCreateForm({
   const [eirsaliyeGonderiliyor, setEirsaliyeGonderiliyor] = useState(false);
 
   const buildRow = () => {
-    const noValue = fields.faturaSeriNo?.trim() || fields.seriSiraNo?.trim() || generatedNo;
+    const noValue = fields.faturaSeriNo?.trim() || fields.seriSiraNo?.trim() || eskiNo || generatedNo;
     const today = formatDateInput(nowLocal());
     const row: Record<string, string> = {
-      __rowId: `doc-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+      __rowId: mevcut?.__rowId ?? `doc-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
     };
     for (const col of config.listColumns) {
       switch (col.key) {
@@ -586,6 +657,9 @@ export function DocumentCreateForm({
       row.odemeDurumu = odemeEtiketi(kod, odemeYon);
     }
     row.__kdvDagilimi = JSON.stringify(kdvDagilimi);
+    const kayit: FormKaydi = { fields, partyType, partySelection, items, autoCalc, grupKodu, ozelKod, kategori, notlar, odeme };
+    row.__form = JSON.stringify(kayit);
+    if (mevcut) row.__guncelleme = new Date().toISOString();
     return row;
   };
 
@@ -614,9 +688,13 @@ export function DocumentCreateForm({
       return;
     }
     const row = buildRow();
-    store?.addDocumentRow(config.key, row);
-    stokHareketleriniIsle(fields.faturaSeriNo?.trim() || fields.seriSiraNo?.trim() || generatedNo);
-    store?.pushToast(`${config.docNoun} oluşturuldu.`, "success");
+    belgeyiYaz(row);
+    stokuIsle(row.__rowId, fields.faturaSeriNo?.trim() || fields.seriSiraNo?.trim() || eskiNo || generatedNo);
+    store?.pushToast(mevcut ? `${config.docNoun} güncellendi.` : `${config.docNoun} oluşturuldu.`, "success");
+    if (mevcut) {
+      router.push(listHref);
+      return;
+    }
     if (mode === "close") {
       router.push(listHref);
     } else {
@@ -646,7 +724,7 @@ export function DocumentCreateForm({
 
     const cari = cariRows.find((r) => r["Cari Ünvan"] === partySelection);
     const aliciEFaturaMukellefi = cari?.["E-Fatura Mükellefi"] === "Evet";
-    const faturaNo = fields.faturaSeriNo?.trim() || fields.seriSiraNo?.trim() || generatedNo;
+    const faturaNo = fields.faturaSeriNo?.trim() || fields.seriSiraNo?.trim() || eskiNo || generatedNo;
 
     setEfaturaGonderiliyor(true);
     const sonuc = await isnetBelgeGonder({
@@ -668,8 +746,8 @@ export function DocumentCreateForm({
     const kendiSatir = buildRow();
     kendiSatir.durum = sonuc.durum;
     kendiSatir.ettn = sonuc.ettn;
-    store?.addDocumentRow(config.key, kendiSatir);
-    stokHareketleriniIsle(faturaNo);
+    belgeyiYaz(kendiSatir);
+    stokuIsle(kendiSatir.__rowId, faturaNo);
 
     const hedefModulKey =
       sonuc.belgeTipi === "e-Fatura" ? "e-faturalar/giden-e-faturalar" : "e-arsiv-faturalari/giden-e-arsiv-faturalari";
@@ -734,7 +812,7 @@ export function DocumentCreateForm({
     const kendiSatir = buildRow();
     kendiSatir.durum = sonuc.durum;
     kendiSatir.ettn = sonuc.ettn;
-    store?.addDocumentRow(config.key, kendiSatir);
+    belgeyiYaz(kendiSatir);
 
     store?.addDocumentRow("e-irsaliyeler/giden-e-irsaliyeler", {
       __rowId: `eirs-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
@@ -773,8 +851,35 @@ export function DocumentCreateForm({
           {listTitle}
         </Link>
         <ChevronRight size={12} />
-        <span className="font-semibold text-foreground">Yeni</span>
+        <span className="font-semibold text-foreground">{mevcut ? `Düzenle — ${eskiNo || "belge"}` : "Yeni"}</span>
       </div>
+
+      {duzenleId && !mevcut ? (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+          Düzenlenecek belge bulunamadı; kaydederseniz yeni belge olarak oluşturulur.
+        </div>
+      ) : null}
+      {mevcut ? (
+        <div className="flex flex-col gap-1 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 text-xs text-foreground/80">
+          <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+            <Pencil size={14} className="text-primary" />
+            {eskiNo || config.docNoun} düzenleniyor
+          </span>
+          {mevcut.ettn ? (
+            <span className="text-amber-800">
+              Bu belge e-belge olarak gönderilmiş görünüyor (ETTN {mevcut.ettn}). Gönderilmiş e-fatura GİB&apos;de değiştirilemez;
+              gerçek düzeltme için iptal veya iade faturası gerekir. Buradaki değişiklik yalnızca kendi kayıtlarınızı günceller.
+            </span>
+          ) : null}
+          {baslangic?.eski ? (
+            <span>
+              Bu belge önceki sürümde kaydedildiği için kalemleri KDV oranına göre özet olarak açıldı. Kalemleri gerektiği gibi
+              düzenleyebilirsiniz; tutar ve KDV toplamları korunur.
+            </span>
+          ) : null}
+          {STOK_YONU[config.key] ? <span>Kaydettiğinizde stok hareketleri de yeni kalemlere göre düzeltilir.</span> : null}
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Party card */}

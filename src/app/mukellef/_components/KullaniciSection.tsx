@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Mail, Plus, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { Mail, Pencil, Plus, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { SatirDuzenleModal } from "@/components/panel/SatirDuzenleModal";
 import { PageHeading, Card } from "@/components/ui/Card";
 import { SubNavTabs } from "@/components/ui/SubNavTabs";
 import { DataTable } from "@/components/ui/Table";
@@ -284,7 +285,10 @@ function KullaniciEkleForm() {
         <Modal title="Kullanıcı Yetkileri" onClose={() => setYetkilerOpen(false)}>
           <div className="flex flex-col gap-2 text-sm">
             {["Gelirler", "Giderler", "Stok", "Kasa/Banka", "Raporlar", "Ayarlar"].map((mod) => (
-              <label key={mod} className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2">
+              <label
+                key={mod}
+                className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2"
+              >
                 <span className="font-medium text-foreground">{mod}</span>
                 <input type="checkbox" defaultChecked className="h-4 w-4 accent-primary" />
               </label>
@@ -301,6 +305,7 @@ function KullaniciListesi() {
   const seed = useMemo(() => seedKullanicilar(), []);
   const rows = store?.getExtraRows("kullanici-listesi", seed) ?? seed;
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [duzenlenen, setDuzenlenen] = useState<Record<string, string> | null>(null);
 
   return (
     <Card className="flex flex-col gap-3 p-0">
@@ -332,21 +337,59 @@ function KullaniciListesi() {
           rows={rows}
           rowKey={(r, i) => r.__rowId ?? String(i)}
           renderRowActions={(row) => (
-            <button
-              type="button"
-              onClick={() => store?.deleteExtraRow("kullanici-listesi", row.__rowId, seed)}
-              aria-label="Sil"
-              className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-destructive-bg hover:text-destructive-text"
-            >
-              <Trash2 size={14} />
-            </button>
+            <div className="flex justify-end gap-1">
+              <button
+                type="button"
+                onClick={() => setDuzenlenen(row)}
+                aria-label="Düzenle"
+                title="Düzenle"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-primary/10 hover:text-primary"
+              >
+                <Pencil size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={() => store?.deleteExtraRow("kullanici-listesi", row.__rowId, seed)}
+                aria-label="Sil"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-destructive-bg hover:text-destructive-text"
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
           )}
         />
       </div>
 
+      {duzenlenen ? (
+        <SatirDuzenleModal
+          baslik="Kullanıcıyı Düzenle"
+          satir={duzenlenen}
+          alanlar={[
+            { key: "Ad Soyad", label: "Ad Soyad", zorunlu: true, genis: true },
+            { key: "E-posta", label: "E-posta", zorunlu: true, genis: true },
+            { key: "K.Tipi", label: "Kullanıcı Tipi", tur: "secim", secenekler: KULLANICI_TIPLERI, zorunlu: true },
+            {
+              key: "Durum",
+              label: "Durum",
+              tur: "secim",
+              secenekler: ["Aktif", "Onay Bekliyor", "Pasif"],
+              zorunlu: true,
+            },
+          ]}
+          onKaydet={(patch) => {
+            store?.updateExtraRow("kullanici-listesi", duzenlenen.__rowId!, patch, seed);
+            store?.pushToast("Kullanıcı güncellendi.", "success");
+            setDuzenlenen(null);
+          }}
+          onClose={() => setDuzenlenen(null)}
+        />
+      ) : null}
+
       {inviteOpen ? (
         <Modal title="Davet Listesi" onClose={() => setInviteOpen(false)}>
-          <p className="text-sm text-muted-text">Bekleyen davet bulunmuyor. Yeni kullanıcı davet etmek için &quot;Kullanıcı Ekle&quot;yi kullanın.</p>
+          <p className="text-sm text-muted-text">
+            Bekleyen davet bulunmuyor. Yeni kullanıcı davet etmek için &quot;Kullanıcı Ekle&quot;yi kullanın.
+          </p>
         </Modal>
       ) : null}
     </Card>

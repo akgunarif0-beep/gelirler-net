@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Plus, Trash2, UserPlus } from "lucide-react";
+import { Pencil, Plus, Trash2, UserPlus } from "lucide-react";
+import { SatirDuzenleModal } from "@/components/panel/SatirDuzenleModal";
 import { PageHeading, Card } from "@/components/ui/Card";
 import { SubNavTabs } from "@/components/ui/SubNavTabs";
 import { DataTable } from "@/components/ui/Table";
@@ -291,6 +292,7 @@ function PersonelListesi() {
   const store = useMukellefStore();
   const seed = useMemo(() => seedPersonel(), []);
   const rows = store?.getExtraRows("personel-listesi", seed) ?? seed;
+  const [duzenlenen, setDuzenlenen] = useState<Record<string, string> | null>(null);
 
   return (
     <Card className="flex flex-col gap-3 p-0">
@@ -312,17 +314,56 @@ function PersonelListesi() {
           rows={rows}
           rowKey={(r, i) => r.__rowId ?? String(i)}
           renderRowActions={(row) => (
-            <button
-              type="button"
-              onClick={() => store?.deleteExtraRow("personel-listesi", row.__rowId, seed)}
-              aria-label="Sil"
-              className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-destructive-bg hover:text-destructive-text"
-            >
-              <Trash2 size={14} />
-            </button>
+            <div className="flex justify-end gap-1">
+              <button
+                type="button"
+                onClick={() => setDuzenlenen(row)}
+                aria-label="Düzenle"
+                title="Düzenle"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-primary/10 hover:text-primary"
+              >
+                <Pencil size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={() => store?.deleteExtraRow("personel-listesi", row.__rowId, seed)}
+                aria-label="Sil"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-text hover:bg-destructive-bg hover:text-destructive-text"
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
           )}
         />
       </div>
+      {duzenlenen ? (
+        <SatirDuzenleModal
+          baslik="Personeli Düzenle"
+          satir={duzenlenen}
+          alanlar={[
+            { key: "Adı Soyadı", label: "Adı Soyadı", zorunlu: true, genis: true },
+            { key: "T.C. Kimlik No", label: "T.C. Kimlik No" },
+            { key: "İşe Giriş", label: "İşe Giriş Tarihi", tur: "tarihIso" },
+            { key: "Telefon", label: "Telefon" },
+            { key: "E-Posta", label: "E-Posta" },
+            { key: "Brüt Ücret", label: "Aylık Brüt Ücret (₺)", tur: "sayi" },
+            { key: "IBAN", label: "IBAN", genis: true },
+          ]}
+          onKaydet={(patch) => {
+            const tel = patch.Telefon && patch.Telefon !== "—" ? patch.Telefon : "";
+            const ep = patch["E-Posta"] && patch["E-Posta"] !== "—" ? patch["E-Posta"] : "";
+            store?.updateExtraRow(
+              "personel-listesi",
+              duzenlenen.__rowId!,
+              { ...patch, İletişim: tel || ep || "—" },
+              seed,
+            );
+            store?.pushToast("Personel kaydı güncellendi.", "success");
+            setDuzenlenen(null);
+          }}
+          onClose={() => setDuzenlenen(null)}
+        />
+      ) : null}
     </Card>
   );
 }

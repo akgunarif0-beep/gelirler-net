@@ -4,8 +4,16 @@ import { useMemo, useState } from "react";
 import { Plus, Tag, Trash2 } from "lucide-react";
 import { Card, SectionLabel } from "@/components/ui/Card";
 import { useMukellefStore } from "@/lib/mukellef-store";
+import { SatirDuzenleModal } from "@/components/panel/SatirDuzenleModal";
 import { cn } from "@/lib/utils";
-import { COLOR_PALETTE, ColorSwatchPicker, ColorTagPill, inputClass, primaryButtonClass, type ColorSwatch } from "./shared";
+import {
+  COLOR_PALETTE,
+  ColorSwatchPicker,
+  ColorTagPill,
+  inputClass,
+  primaryButtonClass,
+  type ColorSwatch,
+} from "./shared";
 
 export interface FiltreKategori {
   slug: string;
@@ -124,6 +132,19 @@ export function Filtreler() {
   };
 
   const sil = (rowId: string) => store?.deleteExtraRow(storeKey, rowId, seed);
+  const [duzenlenen, setDuzenlenen] = useState<Record<string, string> | null>(null);
+  const duzenlemeyiKaydet = (patch: Record<string, string>) => {
+    if (!duzenlenen || !store) return;
+    const renk = COLOR_PALETTE.find((c) => c.label === patch.Renk);
+    store.updateExtraRow(
+      storeKey,
+      duzenlenen.__rowId!,
+      { Başlık: patch.Başlık, ...(renk ? { Zemin: renk.bg, Metin: renk.fg } : {}) },
+      seed,
+    );
+    store.pushToast("Kayıt güncellendi.", "success");
+    setDuzenlenen(null);
+  };
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[260px_1fr]">
@@ -139,9 +160,7 @@ export function Filtreler() {
               onClick={() => setActiveKategori(k.slug)}
               className={cn(
                 "rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors",
-                k.slug === activeKategori
-                  ? "bg-[#EFF6FF] text-primary"
-                  : "text-foreground/80 hover:bg-muted-bg",
+                k.slug === activeKategori ? "bg-[#EFF6FF] text-primary" : "text-foreground/80 hover:bg-muted-bg",
               )}
             >
               {k.label}
@@ -161,7 +180,12 @@ export function Filtreler() {
           <form onSubmit={ekle} className="flex flex-wrap items-end gap-3">
             <label className="flex flex-1 min-w-[180px] flex-col gap-1.5 text-sm">
               <span className="font-medium text-foreground">Başlık</span>
-              <input value={baslik} onChange={(e) => setBaslik(e.target.value)} className={inputClass} placeholder="Filtre adı" />
+              <input
+                value={baslik}
+                onChange={(e) => setBaslik(e.target.value)}
+                className={inputClass}
+                placeholder="Filtre adı"
+              />
             </label>
             <div className="flex flex-col gap-1.5 text-sm">
               <span className="font-medium text-foreground">Renk</span>
@@ -182,7 +206,9 @@ export function Filtreler() {
             <div className="flex flex-wrap gap-2">
               {rows.map((r) => (
                 <div key={r.__rowId} className="group relative">
-                  <ColorTagPill label={r.Başlık} swatch={{ label: r.Başlık, bg: r.Zemin, fg: r.Metin }} />
+                  <button type="button" onClick={() => setDuzenlenen(r)} title="Düzenlemek için tıklayın">
+                    <ColorTagPill label={r.Başlık} swatch={{ label: r.Başlık, bg: r.Zemin, fg: r.Metin }} />
+                  </button>
                   <button
                     type="button"
                     onClick={() => sil(r.__rowId)}
@@ -197,6 +223,18 @@ export function Filtreler() {
           )}
         </Card>
       </div>
+      {duzenlenen ? (
+        <SatirDuzenleModal
+          baslik="Filtre Tanımını Düzenle"
+          satir={{ ...duzenlenen, Renk: COLOR_PALETTE.find((c) => c.bg === duzenlenen.Zemin)?.label ?? "" }}
+          alanlar={[
+            { key: "Başlık", label: "Başlık", zorunlu: true, genis: true },
+            { key: "Renk", label: "Renk", tur: "secim", secenekler: COLOR_PALETTE.map((c) => c.label) },
+          ]}
+          onKaydet={duzenlemeyiKaydet}
+          onClose={() => setDuzenlenen(null)}
+        />
+      ) : null}
     </div>
   );
 }

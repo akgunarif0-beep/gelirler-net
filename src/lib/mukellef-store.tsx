@@ -649,7 +649,8 @@ export interface MukellefStoreValue {
   addExtraRow: (key: string, row: Record<string, string>, seedRows: Record<string, string>[]) => void;
   /** Çok sayıda satırı tek seferde ekler (İçeri Aktarma) — günlüğe tek kayıt düşer. */
   addExtraRowsToplu: (key: string, rows: Record<string, string>[], seedRows: Record<string, string>[], aciklama?: string) => void;
-  deleteExtraRow: (key: string, rowId: string, seedRows: Record<string, string>[]) => void;
+  /** `sessiz`: "Kayıt silindi" bildirimi gösterilmez (arka plandaki düzeltmeler için). */
+  deleteExtraRow: (key: string, rowId: string, seedRows: Record<string, string>[], sessiz?: boolean) => void;
   /** In-place field patch for a single extraRows row (e.g. cart-style +/-
    * quantity adjusters) — unlike delete+add this doesn't reorder the list
    * or fire a "kayıt silindi" toast. */
@@ -1160,12 +1161,12 @@ export function MukellefStoreProvider({
   );
 
   const deleteExtraRow = useCallback<MukellefStoreValue["deleteExtraRow"]>(
-    (key, rowId, seedRows) => {
+    (key, rowId, seedRows, sessiz) => {
       setExtraRows((prev) => {
         const existing = prev[key] ?? (demo || REFERANS_LISTELERI.has(key) ? seedRows : []);
         return { ...prev, [key]: existing.filter((r) => r.__rowId !== rowId) };
       });
-      pushToast("Kayıt silindi.", "info");
+      if (!sessiz) pushToast("Kayıt silindi.", "info");
       if (!demo) {
         const eski = extraRows[key]?.find((r) => r.__rowId === rowId);
         islemKaydet({ modul: modulAdi(key), islem: "Kayıt Silindi", islemId: rowId, aciklama: kayitEtiketi(eski) });
