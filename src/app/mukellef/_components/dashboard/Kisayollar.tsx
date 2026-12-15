@@ -31,11 +31,10 @@ import { Modal } from "@/components/ui/Modal";
 import { MUKELLEF_NAV } from "@/lib/nav-config";
 import { DOCUMENT_MODULES } from "@/lib/document-modules";
 import { useKaliciDurum, useMukellefStore } from "@/lib/mukellef-store";
-import { odemeDurumu, odemeYonu } from "@/lib/odeme-durumu";
-import { BANKA_BORCLARI_STORE_KEY, borcDurumu, borcuOku } from "@/lib/banka-borc";
 import { karttanOku } from "@/lib/urun-karti";
 import { cn } from "@/lib/utils";
 import { faturaOku, sayiCoz, tarihCoz } from "../reports/GercekRaporlar";
+import { panoHesapla } from "./panoVerisi";
 
 /* ------------------------------------------------------------------ */
 /* Kısayol modeli                                                       */
@@ -160,45 +159,12 @@ function useGostergeDegerleri(): Record<string, GostergeDegeri> {
     const ekstra = (k: string) => store.getExtraRows(k, BOS);
     const simdi = new Date();
     const buAy = (d: Date | null) => !!d && d.getFullYear() === simdi.getFullYear() && d.getMonth() === simdi.getMonth();
-    const kurla = (r: Record<string, string>, n: number) => n * (r.__doviz && r.__doviz !== "TRY" ? Number(r.__kur) || 1 : 1);
 
-    const tahsilat = { kalan: 0, adet: 0, geciken: 0, gecikenAdet: 0 };
-    const odeme = { kalan: 0, adet: 0 };
-    for (const modul of ["gelirler/satis-faturalari", "gelirler/alis-iade-faturalari", "giderler/alis-faturalari", "giderler/satis-iade-faturalari"]) {
-      const yon = odemeYonu(modul)!;
-      for (const r of belge(modul)) {
-        const d = odemeDurumu(r, yon);
-        const kalan = kurla(r, d.kalan);
-        if (!kalan) continue;
-        if (yon === "tahsilat") {
-          tahsilat.kalan += kalan;
-          tahsilat.adet++;
-          if (d.gecikmis) {
-            tahsilat.geciken += kalan;
-            tahsilat.gecikenAdet++;
-          }
-        } else {
-          odeme.kalan += kalan;
-          odeme.adet++;
-        }
-      }
-    }
-    for (const g of ekstra("giderler/gider-listesi")) {
-      if (g.Ödeme === "Ödendi") continue;
-      const b = sayiCoz(g.Bakiye);
-      if (b > 0) {
-        odeme.kalan += b;
-        odeme.adet++;
-      }
-    }
-
-    const hesaplar = ekstra("nakit/kasa-ve-bankalar");
-    const kasa = hesaplar.filter((h) => /kasa/i.test(h.Tür ?? "")).reduce((t, h) => t + sayiCoz(h.Bakiye), 0);
-    const banka = hesaplar.filter((h) => !/kasa/i.test(h.Tür ?? "")).reduce((t, h) => t + sayiCoz(h.Bakiye), 0);
-
-    const borclar = ekstra(BANKA_BORCLARI_STORE_KEY).map(borcuOku).map((b) => borcDurumu(b));
-    const kalanBorc = borclar.reduce((t, d) => t + d.kalanBorc, 0);
-    const gecikenTaksit = borclar.reduce((t, d) => t + d.geciken.length, 0);
+    // Ana sayfa kartlarıyla aynı hesap (bkz. panoVerisi.ts)
+    const p = panoHesapla(store);
+    const tahsilat = { kalan: p.tahsilEdilecekFatura, adet: p.tahsilEdilecekFaturaAdet, geciken: p.gecikenTahsilat, gecikenAdet: p.gecikenTahsilatAdet };
+    const odeme = { kalan: p.odenecekFatura + p.odenecekGider, adet: p.odenecekFaturaAdet + p.odenecekGiderAdet };
+    const { kasa, banka, bankaBorcu: kalanBorc, gecikenTaksit } = p;
 
     const satis =
       belge("gelirler/satis-faturalari").map(faturaOku).filter((f) => buAy(f.tarih)).reduce((t, f) => t + f.matrah, 0) -
