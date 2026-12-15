@@ -1,7 +1,7 @@
 "use server";
 
 import { getSession } from "@/lib/auth";
-import { DESTEKLENEN_TURLER, fisOku, fisOkuyucuHazirMi, type FisOkumaSonucu } from "@/lib/fis-okuyucu";
+import { DESTEKLENEN_TURLER, FisOkumaHatasi, fisHataMesaji, fisOku, fisOkuyucuHazirMi, type FisOkumaSonucu } from "@/lib/fis-okuyucu";
 
 /** Kullanıcı başına günlük okuma sınırı (API maliyetini korumak için) */
 const GUNLUK_SINIR = 300;
@@ -34,9 +34,12 @@ export async function fisOkuAction(girdi: {
   try {
     return { ok: true, sonuc: await fisOku(girdi) };
   } catch (e) {
-    const kod = e instanceof Error ? e.message : "";
-    if (kod === "bos-yanit") return { ok: false, hata: "Belgede okunabilir bir fiş/fatura bilgisi bulunamadı." };
-    if (kod === "api-429") return { ok: false, hata: "Yapay zeka servisi şu an yoğun; biraz sonra tekrar deneyin." };
-    return { ok: false, hata: "Fiş okunamadı. Lütfen tekrar deneyin ya da bilgileri elle girin." };
+    const kod = e instanceof FisOkumaHatasi ? e.kod : e instanceof Error ? e.message : "";
+    // Yapılandırma sorunlarında (anahtar/kredi/model) sayaç boşa harcanmasın.
+    if (["anahtar", "yetki", "kredi", "model", "baglanti"].includes(kod)) {
+      const s2 = sayaclar.get(session.email);
+      if (s2 && s2.sayi > 0) s2.sayi--;
+    }
+    return { ok: false, hata: fisHataMesaji(kod) };
   }
 }

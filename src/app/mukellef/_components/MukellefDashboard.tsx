@@ -21,7 +21,7 @@ import { useKaliciDurum, useMukellefStore, yerelTarih, type Reminder } from "@/l
 import { HatirlaticiFormModal, HatirlaticiSatiri, siraliHatirlaticilar } from "./Hatirlaticilar";
 import { ETICARET_PLATFORMLARI } from "@/lib/eticaret-entegrasyonlari";
 import { cn } from "@/lib/utils";
-import { Modal } from "@/components/ui/Modal";
+import { KisayollarBolumu, VARSAYILAN_KISAYOLLAR } from "./dashboard/Kisayollar";
 
 const COLLECTION_ROWS = [
   { ay: "Temmuz", tahsilat: "₺18.250", vadesiGecen: "₺2.400", toplamSatis: "₺24.900", pct: 73, color: "#1E40AF" },
@@ -30,26 +30,6 @@ const COLLECTION_ROWS = [
 ];
 
 const MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
-
-interface Shortcut {
-  id: string;
-  label: string;
-  value: string;
-  unit: string | null;
-  tone: "default" | "destructive" | "down" | "up";
-}
-
-const DEFAULT_SHORTCUTS: Shortcut[] = [
-  { id: "gelen-e-belgeler", label: "GELEN E-BELGELER", value: "128", unit: "Adet", tone: "default" },
-  { id: "gonderilen-e-belgeler", label: "GÖNDERİLEN E-BELGELER", value: "96", unit: "Adet", tone: "default" },
-  { id: "hatali-e-belgeler", label: "HATALI E-BELGELER", value: "0", unit: "Adet", tone: "destructive" },
-  { id: "bekleyen-tahsilat", label: "BEKLEYEN TAHSİLAT", value: "₺18.400", unit: null, tone: "down" },
-  { id: "bekleyen-odeme", label: "BEKLEYEN ÖDEME", value: "₺6.250", unit: null, tone: "down" },
-  { id: "kasa-toplami", label: "KASA TOPLAMI", value: "₺32.900", unit: null, tone: "up" },
-];
-
-/** Gerçek (demo olmayan) hesapta kısayollar sıfır değerle başlar. */
-const TEMIZ_SHORTCUTS: Shortcut[] = DEFAULT_SHORTCUTS.map((s) => ({ ...s, value: s.unit ? "0" : "₺0" }));
 
 const VARLIKLAR = [
   { label: "Tahsil Edilecek Faturalar", value: "₺0,00" },
@@ -138,11 +118,7 @@ export function MukellefDashboard({ session }: { session: Session }) {
   })();
 
   const [editMode, setEditMode] = useState(false);
-  const [shortcuts, setShortcuts] = useKaliciDurum<Shortcut[]>("dashboard/kisayollar", DEFAULT_SHORTCUTS, TEMIZ_SHORTCUTS);
-
-  const [shortcutModalOpen, setShortcutModalOpen] = useState(false);
-  const [shortcutLabel, setShortcutLabel] = useState("");
-  const [shortcutValue, setShortcutValue] = useState("");
+  const [, setKisayolHam] = useKaliciDurum<unknown[]>("dashboard/kisayollar", VARSAYILAN_KISAYOLLAR, VARSAYILAN_KISAYOLLAR);
 
   const [reminderModalOpen, setReminderModalOpen] = useState(false);
   const [duzenlenecek, setDuzenlenecek] = useState<Reminder | null>(null);
@@ -151,34 +127,11 @@ export function MukellefDashboard({ session }: { session: Session }) {
   const eFaturaBasvuruTamamlandi = store?.eFaturaBasvuru?.gonderildi ?? false;
 
   const resetLayout = () => {
-    setShortcuts(demo ? DEFAULT_SHORTCUTS : TEMIZ_SHORTCUTS);
+    setKisayolHam(VARSAYILAN_KISAYOLLAR);
     setEditMode(false);
     notify("Yerleşim sıfırlandı.", "success");
   };
 
-  const removeShortcut = (id: string) => {
-    setShortcuts((prev) => prev.filter((s) => s.id !== id));
-    notify("Kısayol kaldırıldı.", "success");
-  };
-
-  const submitShortcut = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!shortcutLabel.trim() || !shortcutValue.trim()) return;
-    setShortcuts((prev) => [
-      ...prev,
-      {
-        id: `custom-${Date.now()}`,
-        label: shortcutLabel.trim().toUpperCase(),
-        value: shortcutValue.trim(),
-        unit: null,
-        tone: "default",
-      },
-    ]);
-    setShortcutLabel("");
-    setShortcutValue("");
-    setShortcutModalOpen(false);
-    notify("Kısayol eklendi.", "success");
-  };
 
 
   return (
@@ -300,63 +253,8 @@ export function MukellefDashboard({ session }: { session: Session }) {
           </div>
         </div>
 
-        {/* Kısayollar */}
-        <div>
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-sm font-bold text-foreground">Kısayollar</span>
-            <button
-              type="button"
-              onClick={() => setShortcutModalOpen(true)}
-              className="flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1B3696]"
-            >
-              <Plus size={12} />
-              Yeni Kısayol
-            </button>
-          </div>
-          {shortcuts.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-text">
-              Henüz kısayol yok. &quot;Yeni Kısayol&quot; ile ekleyebilirsiniz.
-            </p>
-          ) : (
-            <div className="grid grid-cols-2 gap-3 @lg:grid-cols-3 @4xl:grid-cols-4">
-              {shortcuts.map((s) => (
-                <div key={s.id} className="relative rounded-xl border border-border bg-card p-3.5">
-                  {editMode ? (
-                    <button
-                      type="button"
-                      onClick={() => removeShortcut(s.id)}
-                      aria-label={`${s.label} kısayolunu kaldır`}
-                      className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-white shadow-sm hover:bg-[#B91C1C]"
-                    >
-                      <X size={11} />
-                    </button>
-                  ) : null}
-                  <div className="text-[10.5px] font-bold tracking-wide text-muted-text">{s.label}</div>
-                  <div className="mt-1.5 flex items-baseline gap-1.5">
-                    <span
-                      className={cn(
-                        "font-bold",
-                        s.unit ? "text-xl text-foreground" : "text-[18px]",
-                        !s.unit && s.tone === "down" && "text-foreground",
-                        !s.unit && s.tone === "up" && "text-success",
-                        s.tone === "destructive" && "text-destructive",
-                      )}
-                    >
-                      {s.value}
-                    </span>
-                    {s.unit ? (
-                      <span className="text-[11px] font-semibold text-success">{s.unit}</span>
-                    ) : s.tone === "down" ? (
-                      <TrendingDown size={12} strokeWidth={3} className="text-destructive" />
-                    ) : s.tone === "up" ? (
-                      <TrendingUp size={12} strokeWidth={3} className="text-success" />
-                    ) : null}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        {/* Kısayollar — kullanıcı ekler, sıralar, yeniden adlandırır */}
+        <KisayollarBolumu duzenleme={editMode} onBildir={notify} />
 
         {/* Borçlar/Alacaklar + Finansal Dağılım */}
         <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-[1.15fr_1fr]">
@@ -639,39 +537,6 @@ export function MukellefDashboard({ session }: { session: Session }) {
           ))}
         </div>
       </aside>
-
-      {shortcutModalOpen ? (
-        <Modal title="Yeni Kısayol" onClose={() => setShortcutModalOpen(false)}>
-          <form onSubmit={submitShortcut} className="flex flex-col gap-3.5">
-            <label className="flex flex-col gap-1.5 text-sm">
-              <span className="font-medium text-foreground">Başlık</span>
-              <input
-                value={shortcutLabel}
-                onChange={(e) => setShortcutLabel(e.target.value)}
-                placeholder="Örn. Bekleyen Teklifler"
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
-              />
-            </label>
-            <label className="flex flex-col gap-1.5 text-sm">
-              <span className="font-medium text-foreground">Değer</span>
-              <input
-                value={shortcutValue}
-                onChange={(e) => setShortcutValue(e.target.value)}
-                placeholder="Örn. 12 veya ₺4.500"
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={!shortcutLabel.trim() || !shortcutValue.trim()}
-              className="mt-1 flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1B3696] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Plus size={14} />
-              Kısayolu Ekle
-            </button>
-          </form>
-        </Modal>
-      ) : null}
 
       {reminderModalOpen || duzenlenecek ? (
         <HatirlaticiFormModal

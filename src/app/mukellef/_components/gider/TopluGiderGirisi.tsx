@@ -204,7 +204,7 @@ export function TopluGiderGirisi() {
           if (yanit.yapilandirilmadi) setAiHazir(false);
         }
       } catch {
-        kalem.not = "Dosya okunamadı (desteklenen türler: JPG, PNG, WEBP, PDF).";
+        kalem.not = "Dosya açılamadı. JPG, PNG, WEBP veya PDF yükleyin (iPhone HEIC fotoğraflarını JPG olarak kaydedin).";
       }
       setKuyruk((prev) => [...prev, kalem]);
     }

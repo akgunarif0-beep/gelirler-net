@@ -52,6 +52,58 @@ function sayi(v: unknown): number | null {
 }
 const metin = (v: unknown, n = 160) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : null);
 
+/** API'den dönen hatanın kullanıcıya gösterilecek nedeni. */
+export class FisOkumaHatasi extends Error {
+  constructor(
+    public kod: string,
+    public detay = "",
+  ) {
+    super(kod);
+  }
+}
+
+function hataKodu(durum: number, tur: string, mesaj: string): string {
+  if (durum === 401 || tur === "authentication_error") return "anahtar";
+  if (durum === 403 || tur === "permission_error") return "yetki";
+  if (/credit balance|billing|purchase credits/i.test(mesaj)) return "kredi";
+  if (durum === 404 || tur === "not_found_error") return "model";
+  if (durum === 413 || tur === "request_too_large") return "buyuk";
+  if (durum === 429 || tur === "rate_limit_error") return "yogun";
+  if (durum === 529 || durum >= 500 || tur === "overloaded_error" || tur === "api_error") return "servis";
+  if (/image|media|pdf|could not process/i.test(mesaj)) return "dosya";
+  return `api-${durum}`;
+}
+
+/** Hata kodunun Türkçe açıklaması (kullanıcıya gösterilir). */
+export function fisHataMesaji(kod: string): string {
+  switch (kod) {
+    case "anahtar":
+      return "Yapay zeka API anahtarı geçersiz veya iptal edilmiş. Sunucudaki ANTHROPIC_API_KEY değerini kontrol edin.";
+    case "yetki":
+      return "API anahtarının bu işlem için yetkisi yok (Anthropic Console'da anahtarın çalışma alanını kontrol edin).";
+    case "kredi":
+      return "Anthropic hesabında kullanılabilir kredi yok. Console > Plans & Billing bölümünden kredi yükleyin.";
+    case "model":
+      return "Tanımlı yapay zeka modeli bulunamadı. Sunucudaki ANTHROPIC_MODEL değerini silin veya düzeltin.";
+    case "buyuk":
+      return "Dosya yapay zeka servisi için çok büyük; daha küçük bir görsel deneyin.";
+    case "yogun":
+      return "Yapay zeka servisi şu an yoğun; biraz sonra tekrar deneyin.";
+    case "servis":
+      return "Yapay zeka servisi geçici olarak yanıt vermiyor; birkaç dakika sonra tekrar deneyin.";
+    case "dosya":
+      return "Görsel işlenemedi (bozuk veya desteklenmeyen biçim). Fotoğrafı JPG/PNG olarak yeniden yükleyin.";
+    case "baglanti":
+      return "Sunucu yapay zeka servisine (api.anthropic.com) bağlanamadı. Sunucunun internet/güvenlik duvarı ayarlarını kontrol edin.";
+    case "zaman-asimi":
+      return "Yapay zeka servisi zamanında yanıt vermedi; tekrar deneyin.";
+    case "bos-yanit":
+      return "Belgede okunabilir bir fiş/fatura bilgisi bulunamadı.";
+    default:
+      return `Fiş okunamadı (${kod}). Lütfen tekrar deneyin ya da bilgileri elle girin.`;
+  }
+}
+
 export async function fisOku(girdi: { turu: string; base64: string }): Promise<FisOkumaSonucu> {
   const anahtar = process.env.ANTHROPIC_API_KEY;
   if (!anahtar) throw new Error("yapilandirilmadi");
@@ -60,7 +112,9 @@ export async function fisOku(girdi: { turu: string; base64: string }): Promise<F
       ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: girdi.base64 } }
       : { type: "image", source: { type: "base64", media_type: girdi.turu, data: girdi.base64 } };
 
-  const yanit = await fetch("https://api.anthropic.com/v1/messages", {
+  let yanit: Response;
+  try {
+    yanit = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
       "x-api-key": anahtar,
@@ -74,11 +128,24 @@ export async function fisOku(girdi: { turu: string; base64: string }): Promise<F
       messages: [{ role: "user", content: [icerik, { type: "text", text: TALIMAT }] }],
     }),
     signal: AbortSignal.timeout(60_000),
-  });
+    });
+  } catch (e) {
+    console.error("[fis-oku] bağlantı hatası", e instanceof Error ? `${e.name}: ${e.message}` : e);
+    throw new FisOkumaHatasi(e instanceof Error && e.name === "TimeoutError" ? "zaman-asimi" : "baglanti");
+  }
   if (!yanit.ok) {
     const govde = await yanit.text().catch(() => "");
     console.error("[fis-oku] API hatası", yanit.status, govde.slice(0, 300));
-    throw new Error(`api-${yanit.status}`);
+    let tur = "";
+    let mesaj = "";
+    try {
+      const j = JSON.parse(govde) as { error?: { type?: string; message?: string } };
+      tur = j.error?.type ?? "";
+      mesaj = j.error?.message ?? "";
+    } catch {
+      /* gövde JSON değil */
+    }
+    throw new FisOkumaHatasi(hataKodu(yanit.status, tur, mesaj), mesaj);
   }
   const veri = (await yanit.json()) as { content?: { type: string; text?: string }[] };
   const yazi = (veri.content ?? []).map((c) => c.text ?? "").join("");
