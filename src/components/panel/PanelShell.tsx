@@ -13,7 +13,7 @@ export function PanelShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-background">
+    <div className="relative flex h-dvh w-full overflow-hidden bg-background">
       <Sidebar role={panel.role} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Header session={session} accent={panel.accent} />

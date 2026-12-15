@@ -921,7 +921,7 @@ function KalemGorseli({
   return (
     <label
       title="Ürün görseli ekle (isteğe bağlı)"
-      className="flex h-[60px] w-[60px] shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-border text-[10px] text-muted-text transition-colors hover:border-primary hover:text-primary"
+      className="relative flex h-[60px] w-[60px] shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-border text-[10px] text-muted-text transition-colors hover:border-primary hover:text-primary"
     >
       <ImagePlus size={16} />
       {yukleniyor ? "..." : "Görsel"}

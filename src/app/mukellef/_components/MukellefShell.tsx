@@ -38,7 +38,7 @@ export function MukellefShell({
   };
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-background">
+    <div className="relative flex h-dvh w-full overflow-hidden bg-background">
       {/* Masaüstü menü */}
       <div
         className="hidden shrink-0 overflow-hidden transition-[width] duration-200 ease-out lg:block"
