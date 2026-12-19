@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Banknote, Landmark, Pencil, Plus, Trash2 } from "lucide-react";
+import { Banknote, Landmark, ListOrdered, Pencil, Plus, Trash2 } from "lucide-react";
+import { HESAP_HAREKETLERI_KEY } from "@/lib/odeme-hesap";
 import { SatirDuzenleModal } from "@/components/panel/SatirDuzenleModal";
 import { BANKA_BORCLARI_STORE_KEY } from "@/lib/banka-borc";
 import { Card } from "@/components/ui/Card";
@@ -86,6 +87,8 @@ export function KasaVeBankalar() {
   const [acilisTarihi, setAcilisTarihi] = useState("2026-09-23");
 
   const sil = (rowId: string) => store?.deleteExtraRow(STORE_KEY, rowId, seed);
+  const hareketler = store?.getExtraRows(HESAP_HAREKETLERI_KEY, []) ?? [];
+  const [hareketHesabi, setHareketHesabi] = useState<Hesap | null>(null);
   const [duzenlenen, setDuzenlenen] = useState<Hesap | null>(null);
   const duzenlemeyiKaydet = (patch: Record<string, string>) => {
     if (!duzenlenen || !store) return;
@@ -177,6 +180,16 @@ export function KasaVeBankalar() {
                     <div className="flex justify-end gap-1">
                       <button
                         type="button"
+                        onClick={() => setHareketHesabi(r)}
+                        aria-label={`${r["Hesap Adı"]} hareketleri`}
+                        title="Fatura tahsilat / ödeme hareketleri"
+                        className="flex h-7 items-center gap-1 rounded-lg px-1.5 text-xs text-muted-text hover:bg-primary/10 hover:text-primary"
+                      >
+                        <ListOrdered size={14} />
+                        {hareketler.filter((h) => h.__hesapId === r.__rowId).length || ""}
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setDuzenlenen(r)}
                         aria-label={`${r["Hesap Adı"]} düzenle`}
                         title="Düzenle"
@@ -201,6 +214,61 @@ export function KasaVeBankalar() {
         </table>
       </YatayKaydirma>
       <div className="px-5 pb-4 text-xs text-muted-text">Toplam {rows.length} kayıt.</div>
+
+      {hareketHesabi ? (
+        <Modal title={`${hareketHesabi["Hesap Adı"]} — Hareketler`} onClose={() => setHareketHesabi(null)} maxWidth="max-w-2xl">
+          {(() => {
+            const liste = hareketler
+              .filter((h) => h.__hesapId === hareketHesabi.__rowId)
+              .sort((a, b) => (b.__tarih ?? "").localeCompare(a.__tarih ?? ""));
+            if (!liste.length)
+              return (
+                <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-xs text-muted-text">
+                  Bu hesaba işlenmiş fatura tahsilatı veya ödemesi yok. Fatura listesinde tahsilat rozetine tıklayıp hesap seçerek işleyebilirsiniz.
+                </p>
+              );
+            const toplam = liste.reduce((t, h) => t + (Number(h.__tutar) || 0), 0);
+            return (
+              <div className="flex flex-col gap-2">
+                <YatayKaydirma className="rounded-xl border border-border">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="bg-muted-bg text-left text-xs font-semibold text-muted-text">
+                        <th className="whitespace-nowrap px-3 py-2">Tarih</th>
+                        <th className="whitespace-nowrap px-3 py-2">Belge No</th>
+                        <th className="whitespace-nowrap px-3 py-2">Açıklama</th>
+                        <th className="whitespace-nowrap px-3 py-2 text-right">Tutar</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {liste.map((h) => {
+                        const t = Number(h.__tutar) || 0;
+                        return (
+                          <tr key={h.__rowId} className="border-t border-border">
+                            <td className="whitespace-nowrap px-3 py-2">{h.Tarih}</td>
+                            <td className="whitespace-nowrap px-3 py-2">{h["Belge No"]}</td>
+                            <td className="whitespace-nowrap px-3 py-2"><span className="block max-w-[260px] truncate" title={h.Açıklama}>{h.Açıklama}</span></td>
+                            <td className={`whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums ${t < 0 ? "text-destructive-text" : "text-success-text"}`}>
+                              {t > 0 ? "+" : ""}
+                              {t.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </YatayKaydirma>
+                <div className="flex justify-between text-xs text-muted-text">
+                  <span>{liste.length} hareket · fatura silinir ya da durumu değişirse hareket de düzeltilir.</span>
+                  <span>
+                    Net: <b className="text-foreground">{toplam.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺</b>
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
+        </Modal>
+      ) : null}
 
       {modalOpen ? (
         <Modal title="Hesap Ekle" onClose={() => setModalOpen(false)} maxWidth="max-w-lg">

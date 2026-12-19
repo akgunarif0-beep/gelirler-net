@@ -47,7 +47,8 @@ import { STOK_LISTESI_STORE_KEY, buildSeedStokRows } from "@/app/mukellef/_compo
 import { KATEGORILI_FATURA_MODULLERI } from "@/app/mukellef/_components/stok/Kategoriler";
 import { KategoriSecici } from "./KategoriSecici";
 import { STOK_YONU, belgeStokunuGuncelle } from "./belge-stok";
-import { OdemeDurumuSecici, tutarCoz, type OdemeSecimi } from "./OdemeDurumuSecici";
+import { OdemeDurumuSecici, tutarCoz, useOdemeHesaplari, type OdemeSecimi } from "./OdemeDurumuSecici";
+import { SON_ODEME_HESABI_KEY, odemeyiHesabaYansit } from "@/lib/odeme-hesap";
 import { bugunIso, odemeEtiketi, odemeYonu } from "@/lib/odeme-durumu";
 import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
@@ -115,11 +116,24 @@ const bos = (v?: string) => (v && v !== "—" ? v : "");
 
 /** Kayıtlı belgeden form durumunu çıkarır. `__form` yoksa (eski kayıt) satır
  * alanlarından ve KDV dağılımından özet kalemler üretilir. */
+/** Ödeme durumu listeden de değiştirilebildiği için her zaman satırın güncel
+ * alanlarından okunur (formla saklanan kopya eskimiş olabilir). */
+function odemeCoz(r: Record<string, string>): OdemeSecimi {
+  const kod = r.__odeme === "tam" || r.__odeme === "kismi" ? r.__odeme : "bekliyor";
+  return {
+    kod,
+    odenen: kod === "kismi" ? String(Number(r.__odenen) || 0).replace(".", ",") : "",
+    tarih: r.__odemeTarihi || bugunIso(),
+    // Ödenmiş ama hesaba bağlanmamış eski kayıtlar, düzenlenince kendiliğinden bir hesaba işlenmesin
+    hesapId: kod === "bekliyor" ? undefined : (r.__odemeHesapId ?? ""),
+  };
+}
+
 function formuCoz(r: Record<string, string>, initialFields: Record<string, string>, varsayilanParti: string): FormKaydi & { eski: boolean } {
   if (r.__form) {
     try {
       const f = JSON.parse(r.__form) as FormKaydi;
-      return { ...f, fields: { ...initialFields, ...f.fields }, eski: false };
+      return { ...f, fields: { ...initialFields, ...f.fields }, odeme: odemeCoz(r), eski: false };
     } catch {
       /* eski kayıt gibi devam */
     }
@@ -162,11 +176,7 @@ function formuCoz(r: Record<string, string>, initialFields: Record<string, strin
     ozelKod: bos(r.ozelKod),
     kategori: r.__kategori ?? "",
     notlar: bos(r.aciklama),
-    odeme: {
-      kod: r.__odeme === "tam" || r.__odeme === "kismi" ? r.__odeme : "bekliyor",
-      odenen: r.__odeme === "kismi" ? String(Number(r.__odenen) || 0).replace(".", ",") : "",
-      tarih: r.__odemeTarihi || bugunIso(),
-    },
+    odeme: odemeCoz(r),
     eski: true,
   };
 }
@@ -251,6 +261,7 @@ export function DocumentCreateForm({
   const [ozelKod, setOzelKod] = useState(baslangic?.ozelKod ?? "");
   const [kategori, setKategori] = useState(baslangic?.kategori ?? "");
   const odemeYon = odemeYonu(config.key);
+  const { varsayilan: odemeHesapVarsayilan } = useOdemeHesaplari();
   const [odeme, setOdeme] = useState<OdemeSecimi>(() => baslangic?.odeme ?? { kod: "bekliyor", odenen: "", tarih: bugunIso() });
   const [notlar, setNotlar] = useState(baslangic?.notlar ?? "");
 
@@ -490,6 +501,27 @@ export function DocumentCreateForm({
   /** Yeni belgeyi ekler ya da düzenlenen belgeyi günceller. */
   const belgeyiYaz = (row: Record<string, string>) => {
     if (!store) return;
+    if (odemeYon) {
+      // Tahsilat/ödeme seçilen kasa-banka hesabına yansır; düzenlemede eski yansıma geri alınır.
+      const hesapId = odeme.hesapId ?? odemeHesapVarsayilan;
+      const kod = row.__odeme === "tam" || row.__odeme === "kismi" ? row.__odeme : "bekliyor";
+      Object.assign(
+        row,
+        odemeyiHesabaYansit(store, {
+          belgeId: row.__rowId,
+          yon: odemeYon,
+          kod,
+          odenenBelge: Number(row.__odenen) || 0,
+          kur: row.__doviz && row.__doviz !== "TRY" ? Number(row.__kur) || 1 : 1,
+          hesapId,
+          tarih: row.__odemeTarihi || bugunIso(),
+          belgeNo: row.faturaNo && row.faturaNo !== "—" ? row.faturaNo : "",
+          belgeTuru: config.docNoun,
+          cari: partySelection,
+        }),
+      );
+      if (hesapId && kod !== "bekliyor") store.setOzelVeri(SON_ODEME_HESABI_KEY, () => hesapId);
+    }
     if (mevcut) {
       for (const k of KORUNAN_ALANLAR) {
         if (mevcut[k] === undefined) continue;

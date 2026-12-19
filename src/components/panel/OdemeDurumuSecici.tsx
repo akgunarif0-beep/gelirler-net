@@ -1,8 +1,71 @@
 "use client";
 
-import { CheckCircle2, CircleDashed, Clock } from "lucide-react";
+import Link from "next/link";
+import { useMemo } from "react";
+import { Banknote, CheckCircle2, CircleDashed, Clock, Landmark } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { odemeEtiketi, type OdemeKodu, type OdemeYonu } from "@/lib/odeme-durumu";
+import { useKaliciDurum, useMukellefStore } from "@/lib/mukellef-store";
+import { KASA_BANKA_KEY, SON_ODEME_HESABI_KEY, odemeHesaplari, type OdemeHesabi } from "@/lib/odeme-hesap";
+
+const BOS_HESAP: Record<string, string>[] = [];
+
+/** Kasa/banka hesapları ve en son kullanılan hesap (bir sonraki tahsilatta varsayılan olur). */
+export function useOdemeHesaplari() {
+  const store = useMukellefStore();
+  const satirlar = store?.getExtraRows(KASA_BANKA_KEY, BOS_HESAP) ?? BOS_HESAP;
+  const hesaplar = useMemo(() => odemeHesaplari(satirlar), [satirlar]);
+  const [son, setSon] = useKaliciDurum<string>(SON_ODEME_HESABI_KEY, "", "");
+  const varsayilan = hesaplar.some((h) => h.rowId === son) ? son : (hesaplar[0]?.rowId ?? "");
+  return { hesaplar, varsayilan, sonuKaydet: setSon };
+}
+
+/** Kasa / banka hesabı seçimi (tahsilatın veya ödemenin yansıyacağı hesap). */
+export function HesapSecici({
+  hesaplar,
+  value,
+  onChange,
+  yon,
+  className,
+}: {
+  hesaplar: OdemeHesabi[];
+  value: string;
+  onChange: (id: string) => void;
+  yon: OdemeYonu;
+  className?: string;
+}) {
+  if (hesaplar.length === 0) {
+    return (
+      <span className={cn("text-[11px] text-muted-text", className)}>
+        Tutarın bir hesaba yansıması için{" "}
+        <Link href="/mukellef/nakit/kasa-ve-bankalar" className="font-semibold text-primary hover:underline">
+          kasa veya banka hesabı tanımlayın
+        </Link>
+        .
+      </span>
+    );
+  }
+  const secili = hesaplar.find((h) => h.rowId === value);
+  const Ikon = secili?.kasaMi ? Banknote : Landmark;
+  return (
+    <div className={cn("relative", className)}>
+      <Ikon size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-text" />
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-label={yon === "tahsilat" ? "Tahsilatın yatacağı hesap" : "Ödemenin çıkacağı hesap"}
+        className="w-full rounded-lg border border-border bg-background py-2 pl-8 pr-3 text-sm outline-none focus:border-primary"
+      >
+        <option value="">Hesaba yansıtma</option>
+        {hesaplar.map((h) => (
+          <option key={h.rowId} value={h.rowId}>
+            {h.ad} ({h.kasaMi ? "Kasa" : "Banka"})
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
 
 export interface OdemeSecimi {
   kod: OdemeKodu;
@@ -10,6 +73,8 @@ export interface OdemeSecimi {
   odenen: string;
   /** YYYY-MM-DD */
   tarih: string;
+  /** Tutarın yansıyacağı kasa/banka hesabı (satır kimliği). undefined → varsayılan hesap */
+  hesapId?: string;
 }
 
 const SECENEKLER: { kod: OdemeKodu; Ikon: typeof Clock; renk: string }[] = [
@@ -18,10 +83,14 @@ const SECENEKLER: { kod: OdemeKodu; Ikon: typeof Clock; renk: string }[] = [
   { kod: "tam", Ikon: CheckCircle2, renk: "text-success-text" },
 ];
 
+/** "1.250,50" · "1250,5" · "1250.5" · "1.000" (binlik) → sayı */
 export const tutarCoz = (s: string) => {
-  const t = s.replace(/\s/g, "");
+  const t = s.replace(/[^\d.,-]/g, "");
   if (!t) return 0;
-  const n = t.includes(",") ? Number(t.replace(/\./g, "").replace(",", ".")) : Number(t);
+  let n: number;
+  if (t.includes(",")) n = Number(t.replace(/\./g, "").replace(",", "."));
+  else if ((t.match(/\./g) ?? []).length > 1 || /^\d{1,3}\.\d{3}$/.test(t)) n = Number(t.replace(/\./g, ""));
+  else n = Number(t);
   return Number.isFinite(n) ? n : 0;
 };
 
@@ -39,6 +108,8 @@ export function OdemeDurumuSecici({
   toplam: number;
   paraBirimi?: string;
 }) {
+  const { hesaplar, varsayilan } = useOdemeHesaplari();
+  const hesapId = deger.hesapId ?? varsayilan;
   const odenen = tutarCoz(deger.odenen);
   const fazla = deger.kod === "kismi" && toplam > 0 && odenen >= toplam;
   return (
@@ -90,6 +161,10 @@ export function OdemeDurumuSecici({
               onChange={(e) => onChange({ ...deger, tarih: e.target.value })}
               className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
             />
+          </label>
+          <label className="col-span-full flex flex-col gap-1 text-xs font-medium text-foreground">
+            {yon === "tahsilat" ? "Tahsilatın yatacağı hesap" : "Ödemenin çıkacağı hesap"}
+            <HesapSecici hesaplar={hesaplar} value={hesapId} onChange={(id) => onChange({ ...deger, hesapId: id })} yon={yon} />
           </label>
         </div>
       ) : null}

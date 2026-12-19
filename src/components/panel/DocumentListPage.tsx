@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Search,
@@ -23,14 +23,17 @@ import {
   CheckCircle2,
   X,
   Pencil,
+  ChevronDown,
 } from "lucide-react";
 import { PageHeading } from "@/components/ui/Card";
 import { SubNavTabs } from "@/components/ui/SubNavTabs";
 import { Modal } from "@/components/ui/Modal";
 import { Badge, StatusBadge } from "@/components/ui/Badge";
-import { OdemeDurumuSecici, tutarCoz, type OdemeSecimi } from "./OdemeDurumuSecici";
+import { tutarCoz, type OdemeSecimi } from "./OdemeDurumuSecici";
+import { OdemeHizliMenu } from "./OdemeHizliMenu";
+import { SON_ODEME_HESABI_KEY, odemeHesabiniGeriAl, odemeyiHesabaYansit } from "@/lib/odeme-hesap";
 import { STOK_YONU, belgeStokunuGuncelle } from "./belge-stok";
-import { GECIKMIS, bugunIso, odemeDurumu, odemeEtiketi, odemeFiltreSecenekleri, odemeTonu, odemeYonu } from "@/lib/odeme-durumu";
+import { GECIKMIS, odemeDurumu, odemeEtiketi, odemeFiltreSecenekleri, odemeTonu, odemeYonu } from "@/lib/odeme-durumu";
 import { downloadCsv, cn } from "@/lib/utils";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { buildDocRows, type DocumentModuleConfig } from "@/lib/document-modules";
@@ -115,31 +118,40 @@ export function DocumentListPage({
     }
     return { bekleyen, geciken, gecikenAdet };
   }, [hamRows, odemeYon]);
-  const [odemeSatiri, setOdemeSatiri] = useState<Record<string, string> | null>(null);
-  const [odemeTaslak, setOdemeTaslak] = useState<OdemeSecimi>({ kod: "bekliyor", odenen: "", tarih: bugunIso() });
-  const odemeAc = (r: Record<string, string>) => {
-    if (!odemeYon) return;
-    const d = odemeDurumu(r, odemeYon);
-    setOdemeSatiri(r);
-    setOdemeTaslak({
-      kod: d.kod,
-      odenen: d.kod === "kismi" ? String(d.odenen).replace(".", ",") : "",
-      tarih: r.__odemeTarihi || bugunIso(),
+  const [odemeMenu, setOdemeMenu] = useState<{ satir: Record<string, string>; hedef: HTMLElement } | null>(null);
+  const odemeMenuKapat = useCallback(() => setOdemeMenu(null), []);
+  /** Ödeme durumunu günceller; tutar seçilen kasa/banka hesabına yansır (eski yansıma geri alınır). */
+  const odemeKaydet = (satir: Record<string, string>, secim: Required<OdemeSecimi>) => {
+    if (!odemeYon || !store) return;
+    const toplam = Number(satir.__toplam) || 0;
+    const tutar = tutarCoz(secim.odenen);
+    const kod = secim.kod === "kismi" && toplam > 0 && tutar >= toplam ? "tam" : secim.kod === "kismi" && tutar <= 0 ? "bekliyor" : secim.kod;
+    const odenen = kod === "kismi" ? tutar : kod === "tam" ? toplam : 0;
+    const hesapAlanlari = odemeyiHesabaYansit(store, {
+      belgeId: satir.__rowId,
+      yon: odemeYon,
+      kod,
+      odenenBelge: odenen,
+      kur: satir.__doviz && satir.__doviz !== "TRY" ? Number(satir.__kur) || 1 : 1,
+      hesapId: secim.hesapId,
+      tarih: secim.tarih,
+      belgeNo: satir.faturaNo ?? "",
+      belgeTuru: config.docNoun,
+      cari: satir.musteri ?? satir.musteriTedarikci ?? "",
     });
-  };
-  const odemeKaydet = () => {
-    if (!odemeSatiri || !odemeYon || !store) return;
-    const toplam = Number(odemeSatiri.__toplam) || 0;
-    const tutar = tutarCoz(odemeTaslak.odenen);
-    const kod = odemeTaslak.kod === "kismi" && toplam > 0 && tutar >= toplam ? "tam" : odemeTaslak.kod === "kismi" && tutar <= 0 ? "bekliyor" : odemeTaslak.kod;
-    store.updateDocumentRow(config.key, odemeSatiri.__rowId, {
+    store.updateDocumentRow(config.key, satir.__rowId, {
       __odeme: kod,
-      __odenen: kod === "kismi" ? String(tutar) : kod === "tam" ? String(toplam) : "0",
-      __odemeTarihi: kod === "bekliyor" ? "" : odemeTaslak.tarih,
+      __odenen: String(odenen),
+      __odemeTarihi: kod === "bekliyor" ? "" : secim.tarih,
       odemeDurumu: odemeEtiketi(kod, odemeYon),
+      ...hesapAlanlari,
     });
-    store.pushToast(`${odemeSatiri.faturaNo ?? "Belge"}: ${odemeEtiketi(kod, odemeYon)}`, "success");
-    setOdemeSatiri(null);
+    if (secim.hesapId && kod !== "bekliyor") store.setOzelVeri(SON_ODEME_HESABI_KEY, () => secim.hesapId);
+    store.pushToast(
+      `${satir.faturaNo ?? "Belge"}: ${odemeEtiketi(kod, odemeYon)}${hesapAlanlari.__odemeHesap ? ` · ${hesapAlanlari.__odemeHesap} hesabına işlendi` : ""}`,
+      "success",
+    );
+    setOdemeMenu(null);
   };
 
   const [query, setQuery] = useState("");
@@ -274,6 +286,7 @@ export function DocumentListPage({
   const [silinecek, setSilinecek] = useState<string | null>(null);
   const deleteRow = (rowId: string) => {
     stokGeriAl(rowId);
+    if (store && odemeYon) odemeHesabiniGeriAl(store, rowId);
     setSilinecek(null);
     store?.deleteDocumentRow(config.key, rowId);
     setSelected((prev) => {
@@ -287,6 +300,7 @@ export function DocumentListPage({
     const count = selected.size;
     selected.forEach((id) => {
       stokGeriAl(id);
+      if (store && odemeYon) odemeHesabiniGeriAl(store, id);
       store?.deleteDocumentRow(config.key, id);
     });
     setSelected(new Set());
@@ -712,11 +726,21 @@ export function DocumentListPage({
                         <td key={col.key} className="whitespace-nowrap px-4 py-2.5">
                           <button
                             type="button"
-                            onClick={() => odemeAc(row)}
-                            title="Ödeme durumunu değiştir"
-                            className="flex flex-col items-start gap-0.5 text-left"
+                            onClick={(e) => {
+                              const hedef = e.currentTarget;
+                              setOdemeMenu((o) => (o?.satir.__rowId === row.__rowId ? null : { satir: row, hedef }));
+                            }}
+                            title={odemeYon === "tahsilat" ? "Tahsilat durumunu değiştir" : "Ödeme durumunu değiştir"}
+                            aria-haspopup="dialog"
+                            className="group/odeme flex flex-col items-start gap-0.5 text-left"
                           >
-                            <Badge tone={odemeTonu(d)}>{d.etiket}</Badge>
+                            <Badge tone={odemeTonu(d)} className="transition-shadow group-hover/odeme:ring-2 group-hover/odeme:ring-primary/20">
+                              {d.etiket}
+                              <ChevronDown size={11} className="opacity-60" />
+                            </Badge>
+                            {row.__odemeHesap && d.kod !== "bekliyor" ? (
+                              <span className="max-w-[150px] truncate text-[10px] text-muted-text" title={row.__odemeHesap}>{row.__odemeHesap}</span>
+                            ) : null}
                             {d.gecikmis ? (
                               <span className="text-[10px] text-destructive-text">{d.gecikmeGun} gün · kalan {tlKisa(d.kalan)}</span>
                             ) : d.kod === "kismi" ? (
@@ -859,40 +883,15 @@ export function DocumentListPage({
         </div>
       </div>
 
-      {odemeSatiri && odemeYon ? (
-        <Modal
-          title={`${odemeYon === "tahsilat" ? "Tahsilat" : "Ödeme"} Durumu — ${odemeSatiri.faturaNo ?? ""}`}
-          onClose={() => setOdemeSatiri(null)}
-        >
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap justify-between gap-2 rounded-lg bg-muted-bg px-3 py-2 text-xs text-muted-text">
-              <span>{odemeSatiri.musteri ?? odemeSatiri.musteriTedarikci ?? ""}</span>
-              <span>
-                Tutar: <b className="text-foreground">{odemeSatiri.tutar ?? "—"}</b>
-                {odemeSatiri.vadeTarihi && odemeSatiri.vadeTarihi !== "—" ? ` · Vade: ${odemeSatiri.vadeTarihi}` : ""}
-              </span>
-            </div>
-            <OdemeDurumuSecici
-              yon={odemeYon}
-              deger={odemeTaslak}
-              onChange={setOdemeTaslak}
-              toplam={Number(odemeSatiri.__toplam) || 0}
-              paraBirimi={odemeSatiri.__doviz || "TRY"}
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setOdemeSatiri(null)}
-                className="rounded-lg border border-border px-3.5 py-2 text-xs font-semibold text-foreground/80 hover:border-primary"
-              >
-                Vazgeç
-              </button>
-              <button type="button" onClick={odemeKaydet} className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-[#1B3696]">
-                Kaydet
-              </button>
-            </div>
-          </div>
-        </Modal>
+      {odemeMenu && odemeYon ? (
+        <OdemeHizliMenu
+          key={odemeMenu.satir.__rowId}
+          satir={hamRows.find((r) => r.__rowId === odemeMenu.satir.__rowId) ?? odemeMenu.satir}
+          yon={odemeYon}
+          hedef={odemeMenu.hedef}
+          onClose={odemeMenuKapat}
+          onKaydet={(secim) => odemeKaydet(odemeMenu.satir, secim)}
+        />
       ) : null}
 
       {viewRow ? (
