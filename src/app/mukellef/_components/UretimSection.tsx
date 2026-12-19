@@ -8,8 +8,6 @@ import { IsEmirleri } from "./uretim/IsEmirleri";
 import { IsMerkezleri } from "./uretim/IsMerkezleri";
 import { UretimRaporu } from "./uretim/UretimRaporu";
 
-export const URETIM_SLUGLARI = ["maliyet-analizi", "receteler", "is-emirleri", "is-merkezleri", "uretim-raporu"] as const;
-
 const TABS = [
   { slug: "maliyet-analizi", label: "Maliyet Analizi" },
   { slug: "receteler", label: "Reçeteler" },

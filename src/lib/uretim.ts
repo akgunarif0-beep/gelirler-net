@@ -19,6 +19,10 @@
 
 import { karHesapla, karttanOku, sayiCoz, type UrunKarti } from "@/lib/urun-karti";
 
+/** Üretim sekmelerinin adres parçaları. Sunucu bileşeni olan sayfa yönlendiricisi
+ * de kullandığı için istemci (client) modülü olmayan bu dosyada durur. */
+export const URETIM_SLUGLARI = ["maliyet-analizi", "receteler", "is-emirleri", "is-merkezleri", "uretim-raporu"] as const;
+
 export const RECETELER_KEY = "uretim/receteler";
 export const IS_MERKEZLERI_KEY = "uretim/is-merkezleri";
 export const IS_EMIRLERI_KEY = "uretim/is-emirleri";
