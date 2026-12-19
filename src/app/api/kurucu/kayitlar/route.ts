@@ -11,7 +11,7 @@ import { listKayitlar } from "@/lib/kullanicilar-store";
  */
 export async function GET() {
   const session = await getSession();
-  if (!session || session.role !== "kurucu") {
+  if (!session || session.role !== "kurucu" || !session.isKurucu) {
     return NextResponse.json({ error: "Bu işlem için kurucu yetkisi gerekir." }, { status: 403 });
   }
   const kayitlar = await listKayitlar();

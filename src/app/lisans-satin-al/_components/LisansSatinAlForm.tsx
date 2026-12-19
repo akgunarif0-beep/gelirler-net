@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { activateLicense } from "@/app/actions/auth";
 import { KrediKartiOdemeModal } from "@/components/ui/KrediKartiOdemeModal";
+import { PaytrOdemeModal } from "@/components/ui/PaytrOdemeModal";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { RoleDefinition, RoleSlug } from "@/lib/auth";
 import type { LicenseDefinition } from "@/lib/mock-data";
@@ -23,10 +24,13 @@ export function LisansSatinAlForm({
   currentRole,
   roles,
   licenseDefinitions,
+  odemeModu,
 }: {
   currentRole: RoleSlug;
   roles: RoleDefinition[];
   licenseDefinitions: LicenseDefinition[];
+  /** paytr: gerçek ödeme · demo: yalnızca geliştirme/önizleme · kapali: çevrimiçi ödeme yok */
+  odemeModu: "paytr" | "demo" | "kapali";
 }) {
   const roleLabel = roles.find((r) => r.slug === currentRole)?.label ?? "";
   const [seciliPlan, setSeciliPlan] = useState(licenseDefinitions[0]?.plan ?? "");
@@ -120,13 +124,20 @@ export function LisansSatinAlForm({
       ) : null}
 
       <div className="rounded-xl border border-[#A7F3D0] bg-success-bg px-4 py-3 text-xs text-success-text">
-        Ödeme onaylandığında hesabına otomatik olarak <strong>365 günlük lisans</strong> tanımlanır ve
-        {roleLabel} hemen kullanıma açılır.
+        Ödeme onaylandığında hesabına otomatik olarak{" "}
+        <strong>{cycle === "yillik" ? "1 yıllık" : "1 aylık"} lisans</strong> tanımlanır (mevcut lisansın varsa sonuna eklenir) ve {roleLabel} hemen
+        kullanıma açılır.
       </div>
+
+      {odemeModu === "kapali" ? (
+        <p className="rounded-xl border border-amber-300 bg-warning-bg px-4 py-3 text-xs text-warning-text">
+          Çevrimiçi ödeme şu an kullanılamıyor. Lisans için destek@gelirler.net adresine yazabilirsin; lisansın yönetici tarafından tanımlanır.
+        </p>
+      ) : null}
 
       <button
         type="button"
-        disabled={!plan || ozelFiyat || pending}
+        disabled={!plan || ozelFiyat || pending || odemeModu === "kapali"}
         onClick={() => setOdemeAcik(true)}
         className="flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1B3696] disabled:cursor-not-allowed disabled:opacity-60"
       >
@@ -134,7 +145,18 @@ export function LisansSatinAlForm({
         Ödemeye Geç — {fiyatEtiketi}
       </button>
 
-      {odemeAcik && plan ? (
+      {odemeAcik && plan && odemeModu === "paytr" ? (
+        <PaytrOdemeModal
+          baslik={`${plan.plan} Planı — Lisans`}
+          ozet={`${roleLabel} · ${plan.plan} · ${cycle === "aylik" ? "Aylık" : "Yıllık"}`}
+          tutarEtiketi={fiyatEtiketi}
+          plan={plan.plan}
+          donem={cycle}
+          onClose={() => setOdemeAcik(false)}
+        />
+      ) : null}
+
+      {odemeAcik && plan && odemeModu === "demo" ? (
         <KrediKartiOdemeModal
           title={`${plan.plan} Planı — Lisans Aktivasyonu`}
           summaryLabel={`${roleLabel} · ${plan.plan} · ${cycle === "aylik" ? "Aylık" : "Yıllık"} (365 gün)`}

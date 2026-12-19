@@ -2,6 +2,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { TRIAL_DAYS, LICENSE_DAYS } from "@/lib/lisans";
 import type { RoleSlug } from "@/lib/roles";
+import { kurucuImzasiGecerli } from "@/lib/kurucu-imza";
 import { createClient as createSupabaseServerClient, isSupabaseConfigured } from "@/lib/supabase/server";
 
 export { TRIAL_DAYS, LICENSE_DAYS };
@@ -80,7 +81,9 @@ export const getSession = cache(async function getSession(): Promise<Session | n
   const role = store.get(ROLE_COOKIE)?.value as RoleSlug | undefined;
   if (!email || !role) return null;
 
-  const isKurucu = store.get(KURUCU_IDENTITY_COOKIE)?.value === "1";
+  // İmzalı kurucu kimliği (bkz. lib/kurucu-imza.ts). İmza tutmuyorsa çerez
+  // yok sayılır ve oturum normal müşteri oturumu gibi doğrulanır.
+  const isKurucu = await kurucuImzasiGecerli(store.get(KURUCU_IDENTITY_COOKIE)?.value, email);
 
   if (!isKurucu && isSupabaseConfigured) {
     const supabase = await createSupabaseServerClient();

@@ -4,6 +4,8 @@ import { login } from "@/app/actions/auth";
 const GIRIS_ERROR_MESSAGES: Record<string, string> = {
   "eksik-bilgi": "Lütfen e-posta ve şifreni gir.",
   "gecersiz-giris": "E-posta veya şifre hatalı.",
+  "hesap-pasif": "Hesabın geçici olarak kullanıma kapatıldı. Bilgi için destek@gelirler.net adresine yazabilirsin.",
+  "hesap-onay-bekliyor": "Hesabın inceleniyor; onaylandığında e-posta ile bilgilendirileceksin.",
   "kayit-bulunamadi": "Hesabınla ilgili bir sorun oluştu — lütfen destek ile iletişime geç.",
   "hesap-zaten-var": "Bu e-posta ile zaten bir hesap var — şimdi giriş yapabilirsin.",
   "sunucu-yapilandirilmadi": "Giriş şu anda yapılamıyor — lütfen daha sonra tekrar dene.",

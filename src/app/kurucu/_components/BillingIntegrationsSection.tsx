@@ -20,6 +20,8 @@ import {
 import { Card, SectionLabel } from "@/components/ui/Card";
 import { Toggle } from "@/components/ui/Toggle";
 import { cn, formatNumber } from "@/lib/utils";
+import { KontorYonetimi } from "./hesap/KontorYonetimi";
+import { PaytrAyarlari } from "./hesap/PaytrAyarlari";
 import { eFaturaTopUpOptions, smsTopUpOptions, posProviders, HALKBANK_ODEME_MODELLERI } from "@/lib/mock-data";
 import { useKurucuStore } from "@/lib/kurucu-store";
 import { SMS_SAGLAYICILARI } from "@/lib/sms-entegrasyonlari";
@@ -225,6 +227,10 @@ export function BillingIntegrationsSection() {
 
   return (
     <div className="flex flex-col gap-4">
+      {store.gercekVeri ? (
+        <KontorYonetimi />
+      ) : (
+        <>
       <Card className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted-bg text-primary">
@@ -277,6 +283,9 @@ export function BillingIntegrationsSection() {
         </div>
       ) : null}
 
+        </>
+      )}
+
       <Card className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <SectionLabel>SANAL POS ENTEGRASYONU</SectionLabel>
@@ -298,6 +307,7 @@ export function BillingIntegrationsSection() {
           </span>
         </div>
 
+        {provider !== "PayTR" ? (
         <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
           <TriangleAlert size={15} className="mt-0.5 shrink-0" />
           <span>
@@ -310,6 +320,7 @@ export function BillingIntegrationsSection() {
             değiştirilebilir.
           </span>
         </div>
+        ) : null}
 
         <form
           onSubmit={(e) => {
@@ -354,7 +365,11 @@ export function BillingIntegrationsSection() {
             </select>
           </label>
 
-          {isHalkbank ? (
+          {provider === "PayTR" ? (
+            <div className="sm:col-span-2">
+              <PaytrAyarlari />
+            </div>
+          ) : isHalkbank ? (
             <>
               <label className="flex flex-col gap-1.5 text-sm">
                 <span className="font-medium text-foreground">Ödeme Modeli</span>
@@ -473,7 +488,7 @@ export function BillingIntegrationsSection() {
             </>
           )}
 
-          <div className="flex items-center gap-2.5 sm:col-span-2">
+          <div className={cn("flex items-center gap-2.5 sm:col-span-2", provider === "PayTR" && "hidden")}>
             <button
               type="submit"
               disabled={!posFormGecerli}

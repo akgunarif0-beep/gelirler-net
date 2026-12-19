@@ -16,8 +16,13 @@ export default async function KurucuLayout({
   if (!session) {
     redirect("/giris");
   }
+  // Rol çerezi tek başına yeterli değildir (müşteri kendi tarayıcısında
+  // değiştirebilir); gerçek kurucu kimliği imzalı çerezle doğrulanır.
+  if (!session.isKurucu) {
+    redirect(session.role === "kurucu" ? "/giris" : `/${session.role}`);
+  }
   if (session.role !== "kurucu") {
-    redirect(session.isKurucu ? "/rol-secimi" : `/${session.role}`);
+    redirect("/rol-secimi");
   }
 
   const cookieStore = await cookies();

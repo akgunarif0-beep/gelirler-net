@@ -24,11 +24,18 @@ export function Sidebar({ role }: { role: RoleSlug }) {
   if (role === "kurucu" && kurucuStore) {
     categories = panel.categories.map((category) => {
       if (category.slug === "smmm-ymm-agi") {
+        // Rozetler canlı sayıdan gelir; başvuru onaylanınca/silinince kaybolur
         const n = kurucuStore.pendingApprovals.length;
+        const rozet = n > 0 ? { label: String(n), tone: "warning" as const } : undefined;
         return {
           ...category,
-          badge: n > 0 ? { label: String(n), tone: "warning" as const } : undefined,
+          badge: rozet,
+          items: category.items?.map((it) => (it.slug === "onay-bekleyenler" ? { ...it, badge: rozet } : it)),
         };
+      }
+      if (category.slug === "kullanicilar") {
+        const n = kurucuStore.hesaplar.filter((h) => h.durum === "onay_bekliyor").length;
+        return { ...category, badge: n > 0 ? { label: String(n), tone: "warning" as const } : undefined };
       }
       if (category.slug === "destek") {
         const n = kurucuStore.supportTickets.filter(
@@ -185,6 +192,18 @@ function CategoryRow({
       >
         <Icon size={16} strokeWidth={2} />
         <span className="flex-1">{category.label}</span>
+        {category.badge && !open ? (
+          <span
+            className={cn(
+              "rounded-full px-1.5 py-0.5 text-[11px] font-semibold",
+              category.badge.tone === "destructive" && "bg-red-500/20 text-red-300",
+              category.badge.tone === "warning" && "bg-amber-500/20 text-amber-300",
+              category.badge.tone === "muted" && "bg-white/10 text-slate-300",
+            )}
+          >
+            {category.badge.label}
+          </span>
+        ) : null}
         <ChevronDown
           size={14}
           className={cn("transition-transform", open ? "rotate-180" : "")}

@@ -3,6 +3,7 @@ import { getSession, getLisansDurumu, ROLES } from "@/lib/auth";
 import { buildLicenseDefinitions } from "@/lib/mock-data";
 import { readPlanPricing } from "@/lib/plan-pricing-store";
 import { LisansSatinAlForm } from "./_components/LisansSatinAlForm";
+import { isPaytrConfigured } from "@/lib/paytr";
 
 // Fiyatlar her istekte Supabase'den (bkz. plan-pricing-store.ts) okunur —
 // Kurucu Paneli'nden yapılan bir fiyat güncellemesi burada da anında görünür.
@@ -31,6 +32,7 @@ export default async function LisansSatinAlPage() {
           currentRole={session.role}
           roles={ROLES.filter((r) => r.slug !== "kurucu")}
           licenseDefinitions={licenseDefinitions}
+          odemeModu={isPaytrConfigured ? "paytr" : session.isKurucu || process.env.NODE_ENV !== "production" ? "demo" : "kapali"}
         />
       </div>
     </div>

@@ -181,6 +181,12 @@ export function sendIcerikSifirlamaSms(no: string, code: string): Promise<boolea
   );
 }
 
+/** Yönetim bilgilendirme SMS'i (ör. şifre belirleme bağlantısı). Netgsm OTP
+ * kanalı kullanılır; bazı OTP paketleri bağlantı içeren mesajı reddedebilir. */
+export function sendBilgiSms(no: string, msg: string): Promise<boolean> {
+  return sendOtpSms(no, msg);
+}
+
 /** Netgsm OTP SMS. Mesaj en fazla 160 karakter; Türkçe karakter kodlama
  * sorunlarını önlemek için ASCII. */
 async function sendOtpSms(no: string, msg: string): Promise<boolean> {

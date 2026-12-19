@@ -36,9 +36,21 @@ export interface KullaniciKaydi {
   /** Bu kaydın Supabase Auth'taki karşılığı (auth.users.id) — bkz.
    * verifyRegistration()'da supabaseAdmin.auth.admin.createUser(). */
   authUserId: string | null;
+  /** aktif | pasif (giriş engellenir) | onay_bekliyor */
+  durum: KullaniciDurumu;
+  /** Sektörel hesaplar için sektör kodu (dovizci, kuyumcu …) */
+  sektor: string | null;
+  /** SMMM hesaplarında meslek unvanı (SMMM / YMM) */
+  meslek: "SMMM" | "YMM" | null;
+  kurucuNotu: string | null;
 }
 
-interface KullaniciRow {
+export type KullaniciDurumu = "aktif" | "pasif" | "onay_bekliyor";
+
+export const KULLANICI_KOLONLARI =
+  "email, ad_soyad_unvan, rol, hesap_turu, vkn_tckn, vergi_dairesi, telefon, plan, trial_started_at, license_until, created_at, auth_user_id, durum, sektor, meslek, kurucu_notu";
+
+export interface KullaniciRow {
   email: string;
   ad_soyad_unvan: string;
   rol: KayitRolu;
@@ -51,9 +63,13 @@ interface KullaniciRow {
   license_until: string | null;
   created_at: string;
   auth_user_id: string | null;
+  durum?: KullaniciDurumu | null;
+  sektor?: string | null;
+  meslek?: "SMMM" | "YMM" | null;
+  kurucu_notu?: string | null;
 }
 
-function mapRow(row: KullaniciRow): KullaniciKaydi {
+export function mapRow(row: KullaniciRow): KullaniciKaydi {
   return {
     email: row.email,
     adSoyadUnvan: row.ad_soyad_unvan,
@@ -67,6 +83,10 @@ function mapRow(row: KullaniciRow): KullaniciKaydi {
     licenseUntil: row.license_until,
     createdAt: row.created_at,
     authUserId: row.auth_user_id,
+    durum: row.durum ?? "aktif",
+    sektor: row.sektor ?? null,
+    meslek: row.meslek ?? null,
+    kurucuNotu: row.kurucu_notu ?? null,
   };
 }
 
@@ -126,15 +146,31 @@ export async function getKayitByEmail(email: string): Promise<KullaniciKaydi | n
     const supabase = createAdminClient();
     const { data, error } = await supabase
       .from("kullanicilar")
-      .select(
-        "email, ad_soyad_unvan, rol, hesap_turu, vkn_tckn, vergi_dairesi, telefon, plan, trial_started_at, license_until, created_at, auth_user_id",
-      )
+      .select(KULLANICI_KOLONLARI)
       .eq("email", email.toLowerCase())
       .maybeSingle();
     if (error || !data) return null;
     return mapRow(data as KullaniciRow);
   } catch {
     return null;
+  }
+}
+
+/** getKayitByEmail gibi, ama "kayıt yok" (null) ile "sorgulanamadı"
+ * (undefined: veritabanı hatası / yapılandırılmamış) ayrı döner — proxy,
+ * geçici bir hatada kullanıcıyı yanlışlıkla oturumdan atmasın diye. */
+export async function kayitSorgula(email: string): Promise<KullaniciKaydi | null | undefined> {
+  if (!isSupabaseAdminConfigured) return undefined;
+  try {
+    const { data, error } = await createAdminClient()
+      .from("kullanicilar")
+      .select(KULLANICI_KOLONLARI)
+      .eq("email", email.toLowerCase())
+      .maybeSingle();
+    if (error) return undefined;
+    return data ? mapRow(data as KullaniciRow) : null;
+  } catch {
+    return undefined;
   }
 }
 
@@ -147,9 +183,7 @@ export async function getKayitlarByTelefon(telefon: string): Promise<KullaniciKa
     const supabase = createAdminClient();
     const { data, error } = await supabase
       .from("kullanicilar")
-      .select(
-        "email, ad_soyad_unvan, rol, hesap_turu, vkn_tckn, vergi_dairesi, telefon, plan, trial_started_at, license_until, created_at, auth_user_id",
-      )
+      .select(KULLANICI_KOLONLARI)
       .eq("telefon", telefon)
       .limit(2);
     if (error || !data) return [];
@@ -167,9 +201,7 @@ export async function listKayitlar(): Promise<KullaniciKaydi[]> {
     const supabase = createAdminClient();
     const { data, error } = await supabase
       .from("kullanicilar")
-      .select(
-        "email, ad_soyad_unvan, rol, hesap_turu, vkn_tckn, vergi_dairesi, telefon, plan, trial_started_at, license_until, created_at, auth_user_id",
-      )
+      .select(KULLANICI_KOLONLARI)
       .order("created_at", { ascending: false });
     if (error || !data) return [];
     return (data as KullaniciRow[]).map(mapRow);

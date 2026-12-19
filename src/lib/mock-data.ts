@@ -61,7 +61,7 @@ export const systemStatus = [
   { label: "Son Yedekleme", value: "Bugün 03:00" },
 ];
 
-export const posProviders = ["iyzico", "PayTR", "Param POS", "Sipay", "Halkbank"] as const;
+export const posProviders = ["PayTR", "iyzico", "Param POS", "Sipay", "Halkbank"] as const;
 
 /** Halkbank Sanal POS'un gerçek 3D ödeme modeli seçenekleri — bkz. Halkbank
  * sanal pos panelindeki "Yönetim > 3D Ayarları" ekranı. */
@@ -69,10 +69,10 @@ export const HALKBANK_ODEME_MODELLERI = ["3D Full", "3D Pay", "3D Host"] as cons
 
 export const billingSettingsInitial = {
   pos: {
-    connected: true,
-    provider: "iyzico" as (typeof posProviders)[number],
-    merchantId: "GLR-994213",
-    apiKey: "iyz_test_8f2a1c9d4b7e",
+    connected: false,
+    provider: "PayTR" as (typeof posProviders)[number],
+    merchantId: "",
+    apiKey: "",
     // Halkbank Sanal POS seçildiğinde kullanılan alanlar (bkz.
     // sanalpos.halkbank.com.tr panelindeki "Yönetim" menüsü) — diğer
     // sağlayıcılarda boş kalır.

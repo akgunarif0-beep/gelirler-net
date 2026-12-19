@@ -1,6 +1,8 @@
 "use server";
 
 import { cookies, headers } from "next/headers";
+import { kurucuImzasiOlustur } from "@/lib/kurucu-imza";
+import { isPaytrConfigured } from "@/lib/paytr";
 import { eskiSistemLoglariniTemizle, sistemLoguYaz } from "@/lib/sistem-log-store";
 import { redirect } from "next/navigation";
 import {
@@ -76,6 +78,10 @@ export async function login(formData: FormData) {
     // hata göster.
     await supabase.auth.signOut();
     redirect("/giris?error=kayit-bulunamadi");
+  }
+  if (kayit.durum === "pasif" || kayit.durum === "onay_bekliyor") {
+    await supabase.auth.signOut();
+    redirect(kayit.durum === "pasif" ? "/giris?error=hesap-pasif" : "/giris?error=hesap-onay-bekliyor");
   }
 
   const store = await cookies();
@@ -154,6 +160,14 @@ export async function activateLicense(
   tutar?: number,
   donem?: "aylik" | "yillik",
 ) {
+  // Ödemesiz lisans aktivasyonu yalnızca kurucu önizlemesinde ya da (PayTR
+  // bağlı değilken) geliştirme ortamında mümkündür. Canlıda lisans yalnızca
+  // PayTR'nin doğrulanmış ödeme bildirimiyle tanımlanır — aksi halde herkes
+  // bu işlemi doğrudan çağırıp ücretsiz lisans alabilirdi.
+  const oturum = await getSession();
+  if (!oturum || !(oturum.isKurucu || (!isPaytrConfigured && process.env.NODE_ENV !== "production"))) {
+    redirect("/lisans-satin-al?error=odeme-gerekli");
+  }
   const role = getRole(roleSlug);
   if (!role || !role.implemented) {
     redirect("/lisans-satin-al?error=gecersiz-rol");
@@ -289,7 +303,10 @@ export async function loginAsKurucu(formData: FormData) {
     maxAge: ONE_WEEK,
     path: "/",
   });
-  store.set(KURUCU_IDENTITY_COOKIE, "1", {
+  // İmzalı kimlik çerezi (bkz. lib/kurucu-imza.ts) — elle taklit edilemez.
+  const kurucuImzasi = await kurucuImzasiOlustur(email, ONE_WEEK * 1000);
+  if (!kurucuImzasi) redirect("/yonetici-girisi?error=server-not-configured");
+  store.set(KURUCU_IDENTITY_COOKIE, kurucuImzasi, {
     httpOnly: true,
     sameSite: "lax",
     secure: SECURE_COOKIE,

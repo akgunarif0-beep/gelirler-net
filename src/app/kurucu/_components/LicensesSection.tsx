@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarClock, Loader2, RefreshCw } from "lucide-react";
+import { CalendarClock, Loader2, RefreshCw, Settings2 } from "lucide-react";
+import { HesapYonetimModal, type HesapSekmesi } from "./hesap/HesapYonetimModal";
 import { TabbedTablePage } from "@/components/panel/TabbedTablePage";
 import { Card, SectionLabel } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
@@ -148,6 +149,7 @@ export function LicensesSection({ activeSlug }: { activeSlug?: string }) {
   const [modalDate, setModalDate] = useState("");
   const [modalPlan, setModalPlan] = useState("");
   const [kaydediliyor, setKaydediliyor] = useState(false);
+  const [yonetilen, setYonetilen] = useState<{ email: string; sekme: HesapSekmesi } | null>(null);
 
   const activeLicenses = store?.activeLicenses ?? [];
   const offices = activeLicenses.map((l) => l.office);
@@ -216,15 +218,29 @@ export function LicensesSection({ activeSlug }: { activeSlug?: string }) {
             ],
             rows: aktifRows,
             rowKey: (row) => row.key,
+            onRowClick: (row) => (row.email !== "—" ? setYonetilen({ email: row.email, sekme: "genel" }) : undefined),
             renderRowActions: (row) => (
+              <div className="flex items-center justify-end gap-1.5">
+              {row.email !== "—" ? (
+                <button
+                  type="button"
+                  onClick={() => setYonetilen({ email: row.email, sekme: "duzenle" })}
+                  title="Hesap bilgileri, şifre linki, kontör, erişim"
+                  className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-foreground/80 transition-colors hover:border-primary hover:text-primary"
+                >
+                  <Settings2 size={12} />
+                  Yönet
+                </button>
+              ) : null}
               <button
                 type="button"
-                onClick={() => uzatAc(row.key)}
+                onClick={() => (row.email !== "—" ? setYonetilen({ email: row.email, sekme: "lisans" }) : uzatAc(row.key))}
                 className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-foreground/80 transition-colors hover:border-primary hover:text-primary"
               >
                 <RefreshCw size={12} />
                 {row.Durum === "Deneme" || row.Durum === "Deneme Bitti" ? "Lisans Tanımla" : "Uzat"}
               </button>
+              </div>
             ),
           },
           {
@@ -255,6 +271,10 @@ export function LicensesSection({ activeSlug }: { activeSlug?: string }) {
           },
         ]}
       />
+
+      {yonetilen ? (
+        <HesapYonetimModal key={yonetilen.email} email={yonetilen.email} sekme={yonetilen.sekme} onClose={() => setYonetilen(null)} />
+      ) : null}
 
       {uzatHedefi ? (
         <Modal

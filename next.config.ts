@@ -32,6 +32,12 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        // PayTR ödeme formu (iFrame) sonuçta bu sayfaya yönlendirir; sayfa
+        // kendi sitemizdeki iFrame içinde açılıp üst pencereye geçebilsin.
+        source: "/lisans-satin-al/sonuc",
+        headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }],
+      },
     ];
   },
 };

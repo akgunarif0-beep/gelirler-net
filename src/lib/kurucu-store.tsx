@@ -38,6 +38,24 @@ import type { KullaniciKaydi, OdemeKaydi } from "@/lib/kullanicilar-store";
 import { lisansSuresiBelirle } from "@/app/actions/lisans";
 import { TRIAL_DAYS } from "@/lib/lisans";
 import { SMS_SAGLAYICILARI } from "@/lib/sms-entegrasyonlari";
+import { kurucuHesaplar } from "@/app/actions/kurucu-hesap";
+import type { HesapOzeti } from "@/lib/kurucu-hesap-store";
+
+export type { HesapOzeti };
+
+/** Gerçek hesabın Kullanıcılar sekmesindeki yeri. */
+export function hesapKovasi(h: Pick<HesapOzeti, "rol" | "meslek" | "sektor">): KurucuUserBucket {
+  if (h.rol === "smmm") return h.meslek === "YMM" ? "ymm-hesaplari" : "smmm-hesaplari";
+  return h.sektor ? "sektorel-hesaplar" : "mukellef-hesaplari";
+}
+
+export function hesapDurumEtiketi(h: Pick<HesapOzeti, "durum" | "licenseUntil" | "trialStartedAt">, now: number): string {
+  if (h.durum === "pasif") return "Pasif";
+  if (h.durum === "onay_bekliyor") return "Onay Bekliyor";
+  if (h.licenseUntil) return new Date(h.licenseUntil).getTime() > now ? "Aktif" : "Lisans Bitti";
+  const denemeBitis = new Date(h.trialStartedAt).getTime() + TRIAL_DAYS * 86_400_000;
+  return denemeBitis > now ? "Deneme" : "Deneme Bitti";
+}
 
 export interface PendingApproval {
   [key: string]: string;
@@ -319,6 +337,12 @@ function todayIso() {
 }
 
 interface KurucuStoreValue {
+  /** Veritabanındaki gerçek hesaplar (kontör bakiyeleriyle). */
+  hesaplar: HesapOzeti[];
+  /** Veritabanı bağlıysa true: demo listeler gizlenir, yalnızca gerçek kayıtlar gösterilir. */
+  gercekVeri: boolean;
+  hesaplarYuklendi: boolean;
+  hesaplariYenile: () => Promise<void>;
   pendingApprovals: PendingApproval[];
   activeAdvisors: ActiveAdvisor[];
   approveAdvisor: (name: string) => void;
@@ -494,71 +518,94 @@ export function KurucuStoreProvider({
     };
   }, []);
 
-  // Gerçek kayıtlar (Supabase, bkz. src/lib/kullanicilar-store.ts) — eski
-  // YENI_KAYIT_COOKIE mekanizması yalnızca AYNI tarayıcıda çalışıyordu
-  // (kurucu başka bir tarayıcıdan bakınca yeni kayıtları göremiyordu). Bu
-  // artık her kurucu oturumunda /api/kurucu/kayitlar üzerinden taze okunur
-  // ve kurucuUsers/recentSignups/activeLicenses listelerine eklenir.
+  // Gerçek hesaplar (Supabase) — veritabanı bağlıysa Kullanıcılar, Lisanslar,
+  // SMMM/YMM Ağı ve Sektörler yalnızca gerçek kayıtları gösterir (demo listeler
+  // gizlenir). Her yönetim işleminden sonra hesaplariYenile() ile tazelenir.
+  const [hesaplar, setHesaplar] = useState<HesapOzeti[]>([]);
+  const pushToastRef = useRef<((m: string, t?: ToastMsg["tone"]) => void) | null>(null);
+  const [gercekVeri, setGercekVeri] = useState(false);
+  const [hesaplarYuklendi, setHesaplarYuklendi] = useState(false);
+
+  const hesaplariUygula = useCallback((liste: HesapOzeti[]) => {
+    const now = Date.now();
+    setHesaplar(liste);
+    setGercekVeri(true);
+    const kovalar: Record<KurucuUserBucket, KurucuUserRow[]> = {
+      "smmm-hesaplari": [],
+      "ymm-hesaplari": [],
+      "mukellef-hesaplari": [],
+      "sektorel-hesaplar": [],
+    };
+    for (const h of liste) {
+      kovalar[hesapKovasi(h)].push({
+        name: h.adSoyadUnvan,
+        office: h.adSoyadUnvan,
+        email: h.email,
+        plan: h.plan ?? "Deneme",
+        status: hesapDurumEtiketi(h, now),
+      });
+    }
+    setKurucuUsers(kovalar);
+    setRecentSignups(
+      liste.slice(0, 50).map((k) => ({
+        name: k.adSoyadUnvan,
+        email: k.email,
+        type: k.rol === "smmm" ? (k.meslek === "YMM" ? "YMM" : "SMMM") : k.sektor ? "Sektörel" : "Mükellef",
+        date: k.createdAt.slice(0, 10),
+        status: hesapDurumEtiketi(k, now),
+      })),
+    );
+    setActiveLicenses(liste.filter((k) => k.durum !== "onay_bekliyor").map((k) => lisansKaydiOlustur(k, now)));
+    setPendingApprovals(
+      liste
+        .filter((k) => k.durum === "onay_bekliyor")
+        .map((k) => ({
+          name: k.adSoyadUnvan,
+          role: k.rol === "smmm" ? (k.meslek ?? "SMMM") : "Mükellef",
+          office: k.adSoyadUnvan,
+          submitted: k.createdAt.slice(0, 10),
+          email: k.email,
+        })),
+    );
+    setActiveAdvisors(
+      liste
+        .filter((k) => k.rol === "smmm" && k.durum === "aktif")
+        .map((k) => ({ name: k.adSoyadUnvan, office: k.adSoyadUnvan, clients: 0, since: k.createdAt.slice(0, 10) })),
+    );
+  }, []);
+
+  const hesaplariYenile = useCallback(async () => {
+    try {
+      const s = await kurucuHesaplar();
+      if (s.ok && s.yapilandirildi) hesaplariUygula(s.hesaplar);
+      else if (!s.ok) pushToastRef.current?.(s.hata, "destructive");
+    } catch {
+      // Sunucuya ulaşılamazsa mevcut liste korunur
+    } finally {
+      setHesaplarYuklendi(true);
+    }
+  }, [hesaplariUygula]);
+
   useEffect(() => {
-    let iptalEdildi = false;
-    fetch("/api/kurucu/kayitlar")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { kayitlar?: KullaniciKaydi[] } | null) => {
-        if (iptalEdildi || !data?.kayitlar?.length) return;
-        const now = Date.now();
-        const BUCKET_BY_ROL: Record<string, KurucuUserBucket> = {
-          mukellef: "mukellef-hesaplari",
-          smmm: "smmm-hesaplari",
-        };
-
-        setKurucuUsers((prev) => {
-          const next = { ...prev };
-          for (const kayit of data.kayitlar!) {
-            const bucket = BUCKET_BY_ROL[kayit.rol];
-            if (!bucket) continue;
-            const aktif = Boolean(kayit.licenseUntil) && new Date(kayit.licenseUntil!).getTime() > now;
-            const row: KurucuUserRow = {
-              name: kayit.adSoyadUnvan,
-              office: kayit.adSoyadUnvan,
-              email: kayit.email,
-              plan: kayit.plan ?? "Deneme",
-              status: aktif ? "Aktif" : "Deneme",
-            };
-            next[bucket] = [row, ...next[bucket].filter((u) => u.email !== kayit.email)];
-          }
-          return next;
-        });
-
-        setRecentSignups((prev) => {
-          const yeniEmailler = new Set(data.kayitlar!.map((k) => k.email));
-          const yeniRows: RecentSignup[] = data.kayitlar!.map((kayit) => ({
-            name: kayit.adSoyadUnvan,
-            email: kayit.email,
-            type: kayit.rol === "smmm" ? "SMMM" : "Mükellef",
-            date: kayit.createdAt.slice(0, 10),
-            status: kayit.licenseUntil ? "Aktif" : "Deneme",
-          }));
-          return [...yeniRows, ...prev.filter((s) => !yeniEmailler.has(s.email))];
-        });
-
-        // Tüm gerçek hesaplar (deneme sürümündekiler dahil) lisans listesinde
-        // görünür ki yönetici "Uzat" ile lisans tanımlayabilsin.
-        setActiveLicenses((prev) => {
-          const yeniRows: ActiveLicenseRecord[] = data.kayitlar!.map((kayit) =>
-            lisansKaydiOlustur(kayit, now),
-          );
-          const yeniOfisler = new Set(yeniRows.map((r) => r.office));
-          return [...yeniRows, ...prev.filter((l) => !l.email && !yeniOfisler.has(l.office))];
-        });
+    let iptal = false;
+    kurucuHesaplar()
+      .then((s) => {
+        if (iptal) return;
+        if (s.ok && s.yapilandirildi) hesaplariUygula(s.hesaplar);
+        else if (!s.ok) {
+          // Veritabanı bağlı ama okunamadı: demo listeleri gösterme, boş + uyarı
+          hesaplariUygula([]);
+          pushToastRef.current?.(s.hata, "destructive");
+        }
       })
-      .catch(() => {
-        // Sunucudan okunamazsa (ör. Supabase henüz yapılandırılmamış) sessizce
-        // yalnızca mock/varsayılan verilerle devam edilir.
+      .catch(() => {})
+      .finally(() => {
+        if (!iptal) setHesaplarYuklendi(true);
       });
     return () => {
-      iptalEdildi = true;
+      iptal = true;
     };
-  }, []);
+  }, [hesaplariUygula]);
 
   // Gerçek ödemeler (Supabase) — lisans satın alma akışında activateLicense()
   // tarafından yazılır (bkz. /api/kurucu/odemeler).
@@ -641,6 +688,10 @@ export function KurucuStoreProvider({
     },
     [],
   );
+
+  useEffect(() => {
+    pushToastRef.current = pushToast;
+  }, [pushToast]);
 
   const addSystemLog = useCallback<KurucuStoreValue["addSystemLog"]>(
     ({ severity, category, message, kaynak = "Kurucu Paneli" }) => {
@@ -979,6 +1030,7 @@ export function KurucuStoreProvider({
           category: "Lisans",
           message: `${office} (${email}) lisansı ${formatDate(renewal)} tarihine kadar uzatıldı/tanımlandı${plan ? ` — plan: ${plan}` : ""}.`,
         });
+        void hesaplariYenile();
         return true;
       }
       const renewalTime = new Date(renewal).getTime();
@@ -1009,7 +1061,7 @@ export function KurucuStoreProvider({
       });
       return true;
     },
-    [pushToast, addSystemLog],
+    [pushToast, addSystemLog, hesaplariYenile],
   );
 
   const updatePlanPricing = useCallback<KurucuStoreValue["updatePlanPricing"]>(
@@ -1107,6 +1159,10 @@ export function KurucuStoreProvider({
 
   const value = useMemo<KurucuStoreValue>(
     () => ({
+      hesaplar,
+      gercekVeri,
+      hesaplarYuklendi,
+      hesaplariYenile,
       pendingApprovals,
       activeAdvisors,
       approveAdvisor,
@@ -1155,6 +1211,10 @@ export function KurucuStoreProvider({
       disableTwoFactor,
     }),
     [
+      hesaplar,
+      gercekVeri,
+      hesaplarYuklendi,
+      hesaplariYenile,
       pendingApprovals,
       activeAdvisors,
       approveAdvisor,

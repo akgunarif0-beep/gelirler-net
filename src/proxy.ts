@@ -7,7 +7,8 @@ import {
   TRIAL_COOKIE,
   LICENSE_COOKIE,
 } from "@/lib/auth";
-import { getKayitByEmail } from "@/lib/kullanicilar-store";
+import { kayitSorgula, type KullaniciKaydi } from "@/lib/kullanicilar-store";
+import { kurucuImzasiGecerli, syncDamgasiGecerli, syncDamgasiOlustur } from "@/lib/kurucu-imza";
 
 /** Lisans/deneme bilgisi çerezlerde tutulur (bkz. login()). Yönetici bir
  * lisansı uzattığında müşterinin tekrar giriş yapmasına gerek kalmasın diye,
@@ -47,7 +48,10 @@ export async function proxy(request: NextRequest) {
   // bir paneli (ör. "mukellef") önizlerken ROLE_COOKIE o panelin slug'ına
   // geçici olarak değişir — bkz. KURUCU_IDENTITY_COOKIE'nin lib/auth.ts'teki
   // açıklaması.
-  const isKurucuIdentity = request.cookies.get(KURUCU_IDENTITY_COOKIE)?.value === "1";
+  const isKurucuIdentity = await kurucuImzasiGecerli(
+    request.cookies.get(KURUCU_IDENTITY_COOKIE)?.value,
+    request.cookies.get(USER_COOKIE)?.value,
+  );
 
   // Supabase oturum çerezlerini her istekte tazelemek (refresh) için resmi
   // Supabase SSR middleware deseni: createServerClient oluşturulduktan hemen
@@ -107,15 +111,39 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (!isKurucuIdentity && user?.email && !request.cookies.has(LISANS_SYNC_COOKIE)) {
-    response = await lisansCerezleriniTazele(request, response, user.email);
+  if (!isKurucuIdentity && user?.email && !(await syncDamgasiGecerli(request.cookies.get(LISANS_SYNC_COOKIE)?.value, user.email))) {
+    const kayit = await kayitSorgula(user.email);
+    // Hesap silinmiş ya da kurucu tarafından pasife alınmışsa oturum kapatılır
+    if (kayit === null || kayit?.durum === "pasif") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/giris";
+      url.search = kayit === null ? "?error=kayit-bulunamadi" : "?error=hesap-pasif";
+      const cikis = NextResponse.redirect(url);
+      for (const ad of [USER_COOKIE, ROLE_COOKIE, TRIAL_COOKIE, LICENSE_COOKIE, LISANS_SYNC_COOKIE]) cikis.cookies.delete(ad);
+      for (const c of request.cookies.getAll()) if (c.name.startsWith("sb-")) cikis.cookies.delete(c.name);
+      return cikis;
+    }
+    // Rol çerezi veritabanındaki rolle eşleşmiyorsa (elle değiştirilmiş) düzeltilir
+    if (kayit && kayit.rol !== role) {
+      const url = request.nextUrl.clone();
+      url.pathname = `/${kayit.rol}`;
+      url.search = "";
+      const yonlen = NextResponse.redirect(url);
+      yonlen.cookies.set(ROLE_COOKIE, kayit.rol, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 7 });
+      return yonlen;
+    }
+    response = await lisansCerezleriniTazele(request, response, user.email, kayit ?? null);
   }
 
   return response;
 }
 
-async function lisansCerezleriniTazele(request: NextRequest, response: NextResponse, email: string) {
-  const kayit = await getKayitByEmail(email).catch(() => null);
+async function lisansCerezleriniTazele(
+  request: NextRequest,
+  response: NextResponse,
+  email: string,
+  kayit: KullaniciKaydi | null,
+) {
   const secure = process.env.NODE_ENV === "production";
   const ayarlar = { httpOnly: true, sameSite: "lax" as const, secure, path: "/" };
 
@@ -136,7 +164,8 @@ async function lisansCerezleriniTazele(request: NextRequest, response: NextRespo
       yeni.cookies.delete(LICENSE_COOKIE);
     }
   }
-  yeni.cookies.set(LISANS_SYNC_COOKIE, "1", { ...ayarlar, maxAge: LISANS_SYNC_SN });
+  const damga = await syncDamgasiOlustur(email, LISANS_SYNC_SN * 1000);
+  if (damga) yeni.cookies.set(LISANS_SYNC_COOKIE, damga, { ...ayarlar, maxAge: LISANS_SYNC_SN });
   return yeni;
 }
 

@@ -38,7 +38,7 @@ function sanitizePlans(input: unknown): PlanPricing[] | null {
 
 export async function POST(request: Request) {
   const session = await getSession();
-  if (!session || session.role !== "kurucu") {
+  if (!session || session.role !== "kurucu" || !session.isKurucu) {
     return NextResponse.json({ error: "Bu işlem için kurucu yetkisi gerekir." }, { status: 403 });
   }
 

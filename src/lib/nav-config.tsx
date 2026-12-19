@@ -113,11 +113,8 @@ export const KURUCU_NAV: PanelConfig = {
       slug: "smmm-ymm-agi",
       icon: Network,
       items: [
-        {
-          label: "Onay Bekleyenler",
-          slug: "onay-bekleyenler",
-          badge: { label: "2", tone: "warning" },
-        },
+        // Rozet sayısı Sidebar'da canlı veriden hesaplanır (bkz. Sidebar.tsx)
+        { label: "Onay Bekleyenler", slug: "onay-bekleyenler" },
         { label: "Aktif Danışmanlar", slug: "aktif-danismanlar" },
       ],
     },
@@ -137,7 +134,6 @@ export const KURUCU_NAV: PanelConfig = {
       label: "Destek Talepleri",
       slug: "destek",
       icon: LifeBuoy,
-      badge: { label: "5", tone: "destructive" },
     },
     { label: "Raporlar", slug: "raporlar", icon: BarChart3 },
     {
