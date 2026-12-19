@@ -25,6 +25,7 @@ import { KATEGORILI_FATURA_MODULLERI } from "../stok/Kategoriler";
 import { GIDER_LISTESI_STORE_KEY, SEED_GIDERLER } from "../gider/GiderEkle";
 import { faturaOku, sayiCoz, tarihCoz } from "./GercekRaporlar";
 import { ReportTable } from "./reportUtils";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 const GELIR_RENK = "#2563EB";
 const GIDER_RENK = "#D97706";
@@ -411,7 +412,7 @@ export function GelirGiderRaporu() {
 
       <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
         <h3 className="text-sm font-bold text-foreground">{yil} Aylık Gelir-Gider Dengesi</h3>
-        <div className="overflow-x-auto">
+        <YatayKaydirma>
           <table className="w-full text-xs">
             <thead>
               <tr className="bg-muted-bg text-left font-semibold text-muted-text">
@@ -444,7 +445,7 @@ export function GelirGiderRaporu() {
               </tr>
             </tbody>
           </table>
-        </div>
+        </YatayKaydirma>
       </div>
 
       <div className="flex flex-col gap-2">

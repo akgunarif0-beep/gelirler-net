@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
 import { useMukellefStore, useKaliciDurum } from "@/lib/mukellef-store";
 import { inputClass, primaryButtonClass } from "./shared";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 interface TekrarGorev {
   id: string;
@@ -117,7 +118,7 @@ export function TekrarlananGorevler() {
         </label>
       </div>
 
-      <div className="overflow-x-auto">
+      <YatayKaydirma>
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-muted-bg text-left text-xs font-semibold text-muted-text">
@@ -163,7 +164,7 @@ export function TekrarlananGorevler() {
             )}
           </tbody>
         </table>
-      </div>
+      </YatayKaydirma>
       <div className="h-1" />
 
       {createOpen ? (

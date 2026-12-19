@@ -11,6 +11,7 @@ import { Toggle } from "@/components/ui/Toggle";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "../tanimlar/shared";
 import { GIB_BIRIM_SETLERI, GIB_BIRIMLERI } from "@/lib/gib-birimler";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 export const BIRIMLER_STORE_KEY = "stok/birimler";
 
@@ -143,7 +144,7 @@ export function Birimler() {
                 <h3 className="text-sm font-bold text-foreground">{seti}</h3>
                 <span className="text-xs text-muted-text">({setRows.length} birim)</span>
               </div>
-              <div className="overflow-x-auto">
+              <YatayKaydirma>
                 <table className="w-full border-collapse text-sm">
                   <thead>
                     <tr className="bg-muted-bg">
@@ -220,7 +221,7 @@ export function Birimler() {
                     )}
                   </tbody>
                 </table>
-              </div>
+              </YatayKaydirma>
             </Card>
           );
         })}

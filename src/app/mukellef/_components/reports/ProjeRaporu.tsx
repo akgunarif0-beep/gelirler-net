@@ -5,6 +5,7 @@ import { Modal } from "@/components/ui/Modal";
 import { genericModuleRowsDemo } from "@/lib/mock-data";
 import { useDemoIcerik } from "@/lib/mukellef-store";
 import { ProjeRaporuGercek } from "./GercekRaporlar";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 interface Panel {
   key: string;
@@ -86,7 +87,7 @@ function ProjeRaporuDemo() {
 
       {detail ? (
         <Modal title={detail.title} onClose={() => setDetail(null)} maxWidth="max-w-2xl">
-          <div className="overflow-x-auto rounded-xl border border-border">
+          <YatayKaydirma className="rounded-xl border border-border">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-muted-bg text-left text-xs font-semibold text-muted-text">
@@ -109,7 +110,7 @@ function ProjeRaporuDemo() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </YatayKaydirma>
         </Modal>
       ) : null}
     </div>

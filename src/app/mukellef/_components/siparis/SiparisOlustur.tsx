@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { useMukellefStore, type CariSecenek } from "@/lib/mukellef-store";
 import { PRODUCT_CATALOG, BIRIM_OPTIONS, KDV_OPTIONS } from "@/lib/document-modules";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "../tanimlar/shared";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 export const SIPARIS_LISTESI_STORE_KEY = "siparis/siparis-listesi";
 
@@ -257,7 +258,7 @@ export function SiparisOlustur() {
             Satır Ekle
           </button>
         </div>
-        <div className="overflow-x-auto">
+        <YatayKaydirma>
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-muted-bg text-left text-xs font-semibold text-muted-text">
@@ -348,7 +349,7 @@ export function SiparisOlustur() {
               })}
             </tbody>
           </table>
-        </div>
+        </YatayKaydirma>
         <div className="h-1" />
       </Card>
 

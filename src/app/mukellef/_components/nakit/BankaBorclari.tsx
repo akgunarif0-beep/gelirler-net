@@ -36,6 +36,7 @@ import {
   type Taksit,
 } from "@/lib/banka-borc";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "../tanimlar/shared";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 const KASA_BANKA_KEY = "nakit/kasa-ve-bankalar";
 
@@ -330,7 +331,7 @@ export function BankaBorclari() {
                       {b.sozlesmeNo ? <span>Sözleşme/Kart No: {b.sozlesmeNo}</span> : null}
                       {b.notlar ? <span className="col-span-full">Not: {b.notlar}</span> : null}
                     </div>
-                    <div className="overflow-x-auto">
+                    <YatayKaydirma>
                       <table className="w-full text-xs">
                         <thead>
                           <tr className="bg-muted-bg text-left font-semibold text-muted-text">
@@ -394,7 +395,7 @@ export function BankaBorclari() {
                           })}
                         </tbody>
                       </table>
-                    </div>
+                    </YatayKaydirma>
                   </div>
                 ) : null}
               </div>

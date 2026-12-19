@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Factory,
   Home,
   Users,
   KeyRound,
@@ -251,6 +252,19 @@ export const MUKELLEF_NAV: PanelConfig = {
         { label: "Fiyat Listesi", slug: "fiyat-listesi" },
         { label: "Kategoriler", slug: "kategoriler" },
         { label: "Markalar", slug: "markalar" },
+      ],
+    },
+    {
+      label: "Üretim",
+      slug: "uretim",
+      icon: Factory,
+      badge: { label: "Yeni", tone: "muted" },
+      items: [
+        { label: "Maliyet Analizi", slug: "maliyet-analizi" },
+        { label: "Reçeteler", slug: "receteler" },
+        { label: "İş Emirleri", slug: "is-emirleri" },
+        { label: "İş Merkezleri", slug: "is-merkezleri" },
+        { label: "Üretim Raporu", slug: "uretim-raporu" },
       ],
     },
     {

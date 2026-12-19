@@ -51,6 +51,14 @@ const GIDER: Tohum[] = [
   ["Banka Masraf ve Komisyonları", "Finansman Giderleri", "780"],
   ["Kur Farkı Giderleri", "Finansman Giderleri", "656"],
   ["Vergi, Resim ve Harçlar", "—", "770"],
+  // Üretim yapan işletmeler için (7/A: 730). Listenin sonuna eklendi ki mevcut
+  // tohum satırlarının kimlikleri değişmesin.
+  ["Genel Üretim Giderleri", "—", "730"],
+  ["Fabrika Kira ve Aidat", "Genel Üretim Giderleri", "730"],
+  ["Fabrika Enerji (Elektrik, Doğalgaz)", "Genel Üretim Giderleri", "730"],
+  ["Makine Bakım ve Onarım", "Genel Üretim Giderleri", "730"],
+  ["Endirekt Malzeme ve Sarf", "Genel Üretim Giderleri", "730"],
+  ["Endirekt İşçilik (Ustabaşı, Bakımcı)", "Genel Üretim Giderleri", "730"],
 ];
 
 export function buildSeedGelirGiderKategorileri(): Record<string, string>[] {

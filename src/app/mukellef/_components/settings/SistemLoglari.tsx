@@ -7,6 +7,7 @@ import type { SistemLogKaydi } from "@/lib/sistem-log-store";
 import { Card } from "@/components/ui/Card";
 import { genericModuleRows } from "@/lib/mock-data";
 import { useDemoIcerik } from "@/lib/mukellef-store";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 const KULLANICI_TIPLERI = ["Yönetici", "Muhasebeci", "Personel"];
 const MODULLER = ["Gelirler", "Giderler", "Stok", "Kullanıcı", "Ayarlar", "Raporlar"];
@@ -103,7 +104,7 @@ function SistemLoglariDemo() {
           ))}
         </select>
       </div>
-      <div className="overflow-x-auto">
+      <YatayKaydirma>
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-muted-bg text-left text-xs font-semibold text-muted-text">
@@ -144,7 +145,7 @@ function SistemLoglariDemo() {
             )}
           </tbody>
         </table>
-      </div>
+      </YatayKaydirma>
       <div className="h-2" />
     </Card>
   );
@@ -224,7 +225,7 @@ function SistemLoglariGercek() {
           </button>
         </div>
       </div>
-      <div className="overflow-x-auto">
+      <YatayKaydirma>
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-muted-bg text-left text-xs font-semibold text-muted-text">
@@ -269,7 +270,7 @@ function SistemLoglariGercek() {
             )}
           </tbody>
         </table>
-      </div>
+      </YatayKaydirma>
       <div className="h-2" />
     </Card>
   );

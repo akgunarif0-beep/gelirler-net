@@ -13,6 +13,7 @@ import { UrunKartiModal } from "./stok/UrunKartiFormu";
 import { DepoHareketleri } from "./stok/DepoHareketleri";
 import { Kategoriler } from "./stok/Kategoriler";
 import { Depolar } from "./stok/Depolar";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 const TABS = [
   { slug: "urunler", label: "Ürünler" },
@@ -121,7 +122,7 @@ function UrunListesi({ tur }: { tur: UrunTuru }) {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <YatayKaydirma>
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-muted-bg text-left text-xs font-semibold text-muted-text">
@@ -211,7 +212,7 @@ function UrunListesi({ tur }: { tur: UrunTuru }) {
               )}
             </tbody>
           </table>
-        </div>
+        </YatayKaydirma>
         <div className="h-1" />
       </Card>
 

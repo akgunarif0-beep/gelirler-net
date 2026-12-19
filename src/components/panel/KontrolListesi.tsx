@@ -6,6 +6,7 @@ import { Card, PageHeading } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { useSmmmStore } from "@/lib/smmm-store";
 import { cn, downloadCsv } from "@/lib/utils";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 /**
  * Mükellef Portal (app.mukellefportal.com) rakip incelemesinde görülen
@@ -227,7 +228,7 @@ export function KontrolListesi({
           ) : null}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border">
+        <YatayKaydirma className="rounded-xl border border-border">
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="bg-muted-bg">
@@ -256,7 +257,7 @@ export function KontrolListesi({
               ))}
             </tbody>
           </table>
-        </div>
+        </YatayKaydirma>
       )}
     </div>
   );

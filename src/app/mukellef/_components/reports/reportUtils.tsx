@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download } from "lucide-react";
 import { downloadCsv } from "@/lib/utils";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 export function seededRandom(seed: string) {
   let h = 2166136261;
@@ -57,7 +58,7 @@ export function ReportTable({
           Excel&apos;e Aktar
         </button>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-border">
+      <YatayKaydirma className="rounded-xl border border-border">
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-muted-bg text-left text-xs font-semibold text-muted-text">
@@ -88,7 +89,7 @@ export function ReportTable({
             )}
           </tbody>
         </table>
-      </div>
+      </YatayKaydirma>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-xs text-muted-text">
           Sayfa boyutu

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 /* ---------------------------------------------------------------------- */
 /*  Icons (ported 1:1 from the design mockup's inline SVGs)               */
@@ -517,7 +518,7 @@ export default function AdminPage() {
                 Yeni Sayfa Ekle
               </button>
             </div>
-            <div className="overflow-x-auto">
+            <YatayKaydirma>
               <table className="w-full min-w-[640px] border-collapse">
                 <thead>
                   <tr>
@@ -585,7 +586,7 @@ export default function AdminPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </YatayKaydirma>
           </div>
 
           {/* SAYFA DÜZENLE PANELİ */}

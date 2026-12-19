@@ -14,6 +14,7 @@ import { TEKLIF_LISTESI_STORE_KEY } from "./TeklifOlustur";
 import { teklifPdfAc, useTeklifTasarim } from "./teklif-ortak";
 import { TeklifTasarimModal } from "./TeklifTasarimi";
 import type { TeklifVerisi } from "@/lib/teklif";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 function teklifVerisi(row: Record<string, string>): TeklifVerisi | null {
   if (!row.Veri) return null;
@@ -174,7 +175,7 @@ export function TeklifListesi() {
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      <YatayKaydirma>
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-muted-bg text-left text-xs font-semibold text-muted-text">
@@ -295,7 +296,7 @@ export function TeklifListesi() {
             )}
           </tbody>
         </table>
-      </div>
+      </YatayKaydirma>
       <div className="flex items-center justify-between px-5 pb-4 text-xs text-muted-text">
         <span>Toplam {filtered.length} kayıt.</span>
         {filtered.length > 0 ? (

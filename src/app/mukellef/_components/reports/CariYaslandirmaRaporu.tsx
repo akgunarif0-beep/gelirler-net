@@ -7,6 +7,7 @@ import { mukellefler } from "@/lib/mock-data";
 import { useDemoIcerik } from "@/lib/mukellef-store";
 import { seededRandom } from "./reportUtils";
 import { CariYaslandirmaRaporuGercek } from "./GercekRaporlar";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 interface BorcluCari {
   id: string;
@@ -66,7 +67,7 @@ function CariYaslandirmaRaporuDemo() {
         <div className="px-5 pt-4">
           <h3 className="text-sm font-bold text-foreground">Borçlu Cariler</h3>
         </div>
-        <div className="overflow-x-auto">
+        <YatayKaydirma>
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-muted-bg text-left text-xs font-semibold text-muted-text">
@@ -122,7 +123,7 @@ function CariYaslandirmaRaporuDemo() {
               </tr>
             </tfoot>
           </table>
-        </div>
+        </YatayKaydirma>
         <div className="h-2" />
       </div>
     </div>

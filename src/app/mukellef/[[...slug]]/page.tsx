@@ -20,6 +20,7 @@ import { EBelgeKontorPage } from "../_components/EBelgeKontorPage";
 import { TanimlarSection } from "../_components/TanimlarSection";
 import { GiderSection } from "../_components/GiderSection";
 import { NakitSection } from "../_components/NakitSection";
+import { UretimSection, URETIM_SLUGLARI } from "../_components/UretimSection";
 import { CekSenetSection } from "../_components/CekSenetSection";
 import { SiparisSection } from "../_components/SiparisSection";
 import { TeklifSection } from "../_components/TeklifSection";
@@ -134,6 +135,10 @@ export default async function MukellefPage({
         if (!validGiderSlugs.has(item)) notFound();
       }
       return <GiderSection activeSlug={item ?? "gider-ekle"} />;
+    case "uretim":
+      if (item && !(URETIM_SLUGLARI as readonly string[]).includes(item)) notFound();
+      if (sub) notFound();
+      return <UretimSection activeSlug={item ?? "maliyet-analizi"} />;
     case "nakit":
       if (item) {
         const validNakitSlugs = new Set(["kasa-ve-bankalar", "banka-borclari", "banka-entegrasyonlari", "sanal-pos-entegrasyonlari"]);

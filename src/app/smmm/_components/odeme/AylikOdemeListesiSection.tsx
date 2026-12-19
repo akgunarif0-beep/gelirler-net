@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { KpiCard } from "@/components/panel/KpiCard";
 import { useSmmmStore } from "@/lib/smmm-store";
 import { downloadCsv, formatCurrency } from "@/lib/utils";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 /**
  * Mükellef Portal (app.mukellefportal.com) rakip incelemesindeki "Aylık
@@ -126,7 +127,7 @@ export function AylikOdemeListesiSection() {
       </div>
 
       <Card className="flex flex-col gap-0 p-0">
-        <div className="overflow-x-auto">
+        <YatayKaydirma>
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="bg-muted-bg">
@@ -167,7 +168,7 @@ export function AylikOdemeListesiSection() {
               ) : null}
             </tbody>
           </table>
-        </div>
+        </YatayKaydirma>
       </Card>
 
       <div className="flex items-start gap-2 rounded-lg border border-border bg-muted-bg px-3 py-2.5 text-xs text-muted-text">

@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { inputClass, primaryButtonClass } from "../tanimlar/shared";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 const STORE_KEY = "nakit/kasa-ve-bankalar";
 const HESAP_TURU_OPTIONS = ["Kasa Hesabı", "Banka Hesabı"];
@@ -137,7 +138,7 @@ export function KasaVeBankalar() {
           Yeni Hesap
         </button>
       </div>
-      <div className="overflow-x-auto">
+      <YatayKaydirma>
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-muted-bg text-left text-xs font-semibold text-muted-text">
@@ -198,7 +199,7 @@ export function KasaVeBankalar() {
             })}
           </tbody>
         </table>
-      </div>
+      </YatayKaydirma>
       <div className="px-5 pb-4 text-xs text-muted-text">Toplam {rows.length} kayıt.</div>
 
       {modalOpen ? (

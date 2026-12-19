@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/Badge";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { downloadCsv } from "@/lib/utils";
 import { SIPARIS_LISTESI_STORE_KEY } from "./SiparisOlustur";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 const SIPARIS_LISTESI_COLUMNS = [
   { key: "Tarih", label: "Tarih" },
@@ -92,7 +93,7 @@ export function SiparisListesi() {
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      <YatayKaydirma>
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-muted-bg text-left text-xs font-semibold text-muted-text">
@@ -152,7 +153,7 @@ export function SiparisListesi() {
             )}
           </tbody>
         </table>
-      </div>
+      </YatayKaydirma>
       <div className="px-5 pb-4 text-xs text-muted-text">Toplam {filtered.length} kayıt.</div>
       {duzenlenen ? (
         <SatirDuzenleModal

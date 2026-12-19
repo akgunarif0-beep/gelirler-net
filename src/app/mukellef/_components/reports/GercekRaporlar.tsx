@@ -11,6 +11,7 @@ import { ChevronDown, ChevronUp, Info } from "lucide-react";
 import { DonutChart, StatTile } from "@/components/ui/Charts";
 import { useMukellefStore, type MukellefStoreValue } from "@/lib/mukellef-store";
 import { ReportTable } from "./reportUtils";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 /* ------------------------------------------------------------------ */
 /* Yardımcılar                                                          */
@@ -445,7 +446,7 @@ export function CariYaslandirmaRaporuGercek() {
         <StatTile label="61-90 Gün" value={tl(genel.g61)} />
         <StatTile label="90+ Gün" value={tl(genel.g90)} tone="destructive" />
       </div>
-      <div className="overflow-x-auto rounded-xl border border-border">
+      <YatayKaydirma className="rounded-xl border border-border">
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-muted-bg text-left text-xs font-semibold text-muted-text">
@@ -500,7 +501,7 @@ export function CariYaslandirmaRaporuGercek() {
             )}
           </tbody>
         </table>
-      </div>
+      </YatayKaydirma>
     </div>
   );
 }

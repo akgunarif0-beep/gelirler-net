@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { StatusBadge } from "./Badge";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 export interface TableColumn {
   key: string;
@@ -59,7 +60,7 @@ export function DataTable({
           />
         </div>
       ) : null}
-      <div className="overflow-x-auto rounded-xl border border-border">
+      <YatayKaydirma className="rounded-xl border border-border">
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="bg-muted-bg">
@@ -72,7 +73,7 @@ export function DataTable({
                 </th>
               ))}
               {renderRowActions ? (
-                <th className="whitespace-nowrap px-4 py-2.5 text-right text-xs font-semibold text-muted-text">
+                <th className="sabit-sag whitespace-nowrap bg-muted-bg px-4 py-2.5 text-right text-xs font-semibold text-muted-text">
                   İşlem
                 </th>
               ) : null}
@@ -96,7 +97,7 @@ export function DataTable({
                   <tr
                     key={key}
                     onClick={onRowClick ? () => onRowClick(row, i) : undefined}
-                    className={`border-t border-border last:rounded-b-xl ${
+                    className={`group border-t border-border last:rounded-b-xl ${
                       onRowClick ? "cursor-pointer" : ""
                     } ${isActive ? "bg-[#EFF6FF]" : "hover:bg-muted-bg/60"}`}
                   >
@@ -108,13 +109,23 @@ export function DataTable({
                           key={col.key}
                           className="whitespace-nowrap px-4 py-2.5 text-foreground"
                         >
-                          {isStatus ? <StatusBadge status={value} /> : value}
+                          {isStatus ? (
+                            <StatusBadge status={value} />
+                          ) : value.length > 34 ? (
+                            <span className="block max-w-[260px] truncate" title={value}>
+                              {value}
+                            </span>
+                          ) : (
+                            value
+                          )}
                         </td>
                       );
                     })}
                     {renderRowActions ? (
                       <td
-                        className="whitespace-nowrap px-4 py-2.5 text-right"
+                        className={`sabit-sag whitespace-nowrap px-4 py-2.5 text-right ${
+                          isActive ? "bg-[#EFF6FF]" : "bg-card group-hover:bg-[#f7f9fe]"
+                        }`}
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="flex items-center justify-end gap-1.5">
@@ -128,7 +139,7 @@ export function DataTable({
             )}
           </tbody>
         </table>
-      </div>
+      </YatayKaydirma>
     </div>
   );
 }

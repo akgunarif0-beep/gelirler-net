@@ -11,6 +11,7 @@ import { useMukellefStore } from "@/lib/mukellef-store";
 import { downloadCsv } from "@/lib/utils";
 import { CARI_LISTESI_STORE_KEY, NOT_SINIRI, buildSeedCariRows, cariDuzenleLinki } from "./CariEkle";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "../tanimlar/shared";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 const CARI_LISTESI_COLUMNS = [
   { key: "Cari Kodu", label: "C.Kodu" },
@@ -134,7 +135,7 @@ export function CariListesi({ activeSlug = "musteriler" }: { activeSlug?: "muste
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      <YatayKaydirma>
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-muted-bg text-left text-xs font-semibold text-muted-text">
@@ -235,7 +236,7 @@ export function CariListesi({ activeSlug = "musteriler" }: { activeSlug?: "muste
             )}
           </tbody>
         </table>
-      </div>
+      </YatayKaydirma>
       <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-4 text-xs text-muted-text">
         <span>Toplam {filtered.length} kayıt.</span>
         <span className="flex flex-wrap gap-3 font-semibold">

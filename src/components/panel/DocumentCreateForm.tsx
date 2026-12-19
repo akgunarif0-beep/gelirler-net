@@ -49,6 +49,7 @@ import { KategoriSecici } from "./KategoriSecici";
 import { STOK_YONU, belgeStokunuGuncelle } from "./belge-stok";
 import { OdemeDurumuSecici, tutarCoz, type OdemeSecimi } from "./OdemeDurumuSecici";
 import { bugunIso, odemeEtiketi, odemeYonu } from "@/lib/odeme-durumu";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 /** Formun "Diğer Bilgiler" sekmesindeki cari seçim alanları — seçenekler kullanıcının carilerinden gelir. */
 const CARI_ALANLARI = new Set(["musteri", "musteriTedarikci"]);
@@ -1007,7 +1008,7 @@ export function DocumentCreateForm({
       </div>
 
       {/* Line items */}
-      <div className="overflow-x-auto rounded-xl border border-border">
+      <YatayKaydirma className="rounded-xl border border-border">
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="bg-muted-bg">
@@ -1201,7 +1202,7 @@ export function DocumentCreateForm({
             })}
           </tbody>
         </table>
-      </div>
+      </YatayKaydirma>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label className="flex items-center gap-2 text-xs font-semibold text-foreground">

@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { Toggle } from "@/components/ui/Toggle";
 import { useMukellefStore, useKaliciDurum } from "@/lib/mukellef-store";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "./shared";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 const REKLAM_TIPI_OPTIONS = ["Ana Sayfa Slider", "Giriş Sayfası Banner", "Mobil Banner"];
 
@@ -111,7 +112,7 @@ export function ReklamVitrin() {
             Yeni Ekle
           </button>
         </div>
-        <div className="overflow-x-auto">
+        <YatayKaydirma>
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-muted-bg text-left text-xs font-semibold text-muted-text">
@@ -163,7 +164,7 @@ export function ReklamVitrin() {
               )}
             </tbody>
           </table>
-        </div>
+        </YatayKaydirma>
         <div className="h-1" />
       </Card>
 

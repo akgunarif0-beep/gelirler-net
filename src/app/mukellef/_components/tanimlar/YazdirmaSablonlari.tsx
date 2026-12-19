@@ -22,6 +22,7 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "./shared";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 interface ModuleType {
   key: string;
@@ -236,7 +237,7 @@ export function YazdirmaSablonlari() {
           Yeni Şablon
         </button>
       </div>
-      <div className="overflow-x-auto">
+      <YatayKaydirma>
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-muted-bg text-left text-xs font-semibold text-muted-text">
@@ -291,7 +292,7 @@ export function YazdirmaSablonlari() {
             ))}
           </tbody>
         </table>
-      </div>
+      </YatayKaydirma>
       <div className="h-1" />
     </Card>
   );

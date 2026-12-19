@@ -20,6 +20,7 @@ import { inputClass, primaryButtonClass, secondaryButtonClass } from "../tanimla
 import { STOK_LISTESI_STORE_KEY } from "../stok/StokKartiEkle";
 import { teklifPdfAc, useTeklifTasarim, verenBilgisi } from "./teklif-ortak";
 import { TeklifVerenKarti } from "./TeklifTasarimi";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 export const TEKLIF_LISTESI_STORE_KEY = "teklif/teklif-listesi";
 
@@ -651,7 +652,7 @@ function TeklifFormu({ duzenleId }: { duzenleId: string | null }) {
             <option key={p.name} value={p.name} />
           ))}
         </datalist>
-        <div className="overflow-x-auto">
+        <YatayKaydirma>
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-muted-bg text-left text-xs font-semibold text-muted-text">
@@ -768,7 +769,7 @@ function TeklifFormu({ duzenleId }: { duzenleId: string | null }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </YatayKaydirma>
         <div className="h-1" />
       </Card>
 

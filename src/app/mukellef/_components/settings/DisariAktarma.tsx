@@ -9,6 +9,7 @@ import { downloadCsv } from "@/lib/utils";
 import { buildFaturaXml, downloadFaturaPdf, downloadXml, type InvoiceExportRow } from "@/lib/export-utils";
 import { genericModuleRows, mukellefler } from "@/lib/mock-data";
 import type { CariSecenek } from "@/lib/mukellef-store";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 /* ------------------------------------------------------------------ */
 /*  Cari Dışarı Aktarma                                                */
@@ -390,7 +391,7 @@ function KayitliSablonlar() {
           Yeni Şablon
         </button>
       </div>
-      <div className="overflow-x-auto">
+      <YatayKaydirma>
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-muted-bg text-left text-xs font-semibold text-muted-text">
@@ -440,7 +441,7 @@ function KayitliSablonlar() {
             )}
           </tbody>
         </table>
-      </div>
+      </YatayKaydirma>
       <div className="h-2" />
 
       {createOpen ? (

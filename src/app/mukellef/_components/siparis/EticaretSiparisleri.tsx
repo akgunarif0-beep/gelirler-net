@@ -11,6 +11,7 @@ import { ETICARET_PLATFORMLARI, ETICARET_PLATFORM_TIPI_RENGI } from "@/lib/etica
 import { KARGO_FIRMALARI } from "@/lib/kargo-entegrasyonlari";
 import { printKargoBarkodu } from "@/lib/export-utils";
 import { cn } from "@/lib/utils";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 /** Sipariş > E-Ticaret Siparişleri — Ayarlar > E-Ticaret Entegrasyonları'nda
  * tanımlı pazaryeri/altyapılardan (bkz. eticaret-entegrasyonlari.ts) "gelen"
@@ -278,7 +279,7 @@ export function EticaretSiparisleri() {
         </div>
       ) : null}
 
-      <div className="overflow-x-auto">
+      <YatayKaydirma>
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-muted-bg text-left text-xs font-semibold text-muted-text">
@@ -369,7 +370,7 @@ export function EticaretSiparisleri() {
             )}
           </tbody>
         </table>
-      </div>
+      </YatayKaydirma>
       <div className="h-1" />
 
       {detaySiparis ? (

@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { Toggle } from "@/components/ui/Toggle";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { GIB_VERGI_KODLARI, inputClass, primaryButtonClass, secondaryButtonClass } from "./shared";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 function formatOran(oran: number) {
   return `%${oran.toLocaleString("tr-TR", { maximumFractionDigits: 3 })}`;
@@ -84,7 +85,7 @@ export function Vergiler() {
           </button>
         </div>
 
-        <div className="overflow-x-auto">
+        <YatayKaydirma>
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-muted-bg text-left text-xs font-semibold text-muted-text">
@@ -126,7 +127,7 @@ export function Vergiler() {
               )}
             </tbody>
           </table>
-        </div>
+        </YatayKaydirma>
         <div className="h-1" />
       </Card>
 

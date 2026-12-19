@@ -5,6 +5,7 @@ import { Info, Scale3D } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "../tanimlar/shared";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 export const TEDARIK_GIDERI_LISTESI_STORE_KEY = "giderler/tedarik-gideri-listesi";
 
@@ -201,7 +202,7 @@ export function TedarikGideriEkle() {
           <Info size={12} />
           Dağıtılan: {formatTl(dagitilanToplam)} / {formatTl(Number(tutar) || 0)}
         </div>
-        <div className="overflow-x-auto">
+        <YatayKaydirma>
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-muted-bg text-left text-xs font-semibold text-muted-text">
@@ -253,7 +254,7 @@ export function TedarikGideriEkle() {
               )}
             </tbody>
           </table>
-        </div>
+        </YatayKaydirma>
         <div className="h-1" />
       </Card>
 

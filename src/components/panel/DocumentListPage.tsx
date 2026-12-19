@@ -37,6 +37,7 @@ import { buildDocRows, type DocumentModuleConfig } from "@/lib/document-modules"
 import { viewBelgeAsPdf, downloadBelgelerPdf, printBelgelerPdf } from "@/lib/export-utils";
 import { GelenFaturaKabulPaneli } from "@/app/mukellef/_components/e-faturalar/GelenFaturaKabulPaneli";
 import { GelenIrsaliyeKabulPaneli } from "@/app/mukellef/_components/e-irsaliyeler/GelenIrsaliyeKabulPaneli";
+import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 const PAGE_SIZE_OPTIONS = [5, 10, 25, 50];
 const tlKisa = (n: number) => n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -59,6 +60,9 @@ function parseSortable(value: string): number | string {
   if (!Number.isNaN(num) && value.trim() !== "" && /^[\d.,₺\s]+$/.test(value)) return num;
   return value.toLowerCase();
 }
+
+/** Bu uzunluğu aşan hücre metni tek satırda kısaltılır; tamamı üzerine gelince görünür. */
+const UZUN_METIN = 34;
 
 export function DocumentListPage({
   config,
@@ -632,7 +636,7 @@ export function DocumentListPage({
       ) : null}
 
       {/* Table */}
-      <div className="overflow-x-auto rounded-xl border border-border">
+      <YatayKaydirma className="rounded-xl border border-border">
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="bg-muted-bg">
@@ -667,7 +671,7 @@ export function DocumentListPage({
                   </th>
                 );
               })}
-              <th className="whitespace-nowrap px-4 py-2.5 text-right text-xs font-semibold text-muted-text">
+              <th className="sabit-sag whitespace-nowrap bg-muted-bg px-4 py-2.5 text-right text-xs font-semibold text-muted-text">
                 İşlemler
               </th>
             </tr>
@@ -687,7 +691,7 @@ export function DocumentListPage({
                 <tr
                   key={row.__rowId}
                   className={cn(
-                    "border-t border-border hover:bg-muted-bg/60",
+                    "group border-t border-border hover:bg-muted-bg/60",
                     selected.has(row.__rowId) && "bg-[#EFF6FF]",
                   )}
                 >
@@ -724,11 +728,24 @@ export function DocumentListPage({
                     }
                     return (
                       <td key={col.key} className="whitespace-nowrap px-4 py-2.5 text-foreground">
-                        {isStatus ? <StatusBadge status={value} /> : value}
+                        {isStatus ? (
+                          <StatusBadge status={value} />
+                        ) : value.length > UZUN_METIN ? (
+                          <span className="block max-w-[260px] truncate" title={value}>
+                            {value}
+                          </span>
+                        ) : (
+                          value
+                        )}
                       </td>
                     );
                   })}
-                  <td className="whitespace-nowrap px-4 py-2.5 text-right">
+                  <td
+                    className={cn(
+                      "sabit-sag whitespace-nowrap px-4 py-2.5 text-right",
+                      selected.has(row.__rowId) ? "bg-[#EFF6FF]" : "bg-card group-hover:bg-[#f7f9fe]",
+                    )}
+                  >
                     <div className="flex items-center justify-end gap-1.5">
                       <button
                         type="button"
@@ -776,7 +793,7 @@ export function DocumentListPage({
             )}
           </tbody>
         </table>
-      </div>
+      </YatayKaydirma>
 
       {/* Pagination */}
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-text">
