@@ -308,47 +308,6 @@ export const systemLogsInitial: SystemLogEntry[] = [
   { id: "LOG-8989", time: "2026-12-02 14:55", severity: "info", category: "Sistem", message: "Planlı bakım penceresi tamamlandı, tüm servisler kesintisiz çalışmaya devam etti.", kaynak: "sistem" },
 ];
 
-/** Kurucu > Ayarlar > Yedekleme & Güvenlik — bkz. kurucu-store.tsx'teki
- * backupHistory / securityChecks state'leri. Bu proje şu an gerçek bir
- * production sunucusunda çalışmadığından (yerel/demo ortam), burası gerçek
- * bir yedekleme altyapısını DEĞİL, kurucunun günlük yedekleme durumunu takip
- * edebileceği yönetilebilir bir demo ekranını temsil eder. */
-export interface BackupLogEntry {
-  [key: string]: string;
-  id: string;
-  time: string;
-  type: string;
-  status: string;
-  size: string;
-  duration: string;
-}
-
-export const backupHistoryInitial: BackupLogEntry[] = [
-  { id: "YDK-0231", time: "2026-12-05 03:00", type: "Otomatik (Günlük)", status: "Başarılı", size: "4.2 GB", duration: "3 dk 12 sn" },
-  { id: "YDK-0230", time: "2026-12-04 03:00", type: "Otomatik (Günlük)", status: "Başarılı", size: "4.1 GB", duration: "3 dk 05 sn" },
-  { id: "YDK-0229", time: "2026-12-03 03:00", type: "Otomatik (Günlük)", status: "Başarılı", size: "4.1 GB", duration: "3 dk 10 sn" },
-  { id: "YDK-0228", time: "2026-12-02 03:00", type: "Otomatik (Günlük)", status: "Başarılı", size: "4.0 GB", duration: "2 dk 58 sn" },
-  { id: "YDK-0227", time: "2026-12-01 14:22", type: "Manuel", status: "Başarılı", size: "4.0 GB", duration: "3 dk 01 sn" },
-  { id: "YDK-0226", time: "2026-12-01 03:00", type: "Otomatik (Günlük)", status: "Başarısız", size: "—", duration: "—" },
-];
-
-export interface SecurityCheckItem {
-  [key: string]: string;
-  id: string;
-  baslik: string;
-  durum: string;
-  aciklama: string;
-  sonKontrol: string;
-}
-
-export const securityChecksInitial: SecurityCheckItem[] = [
-  { id: "GVN-01", baslik: "Yönetici girişi parola koruması", durum: "Güvenli", aciklama: "Kurucu Paneli girişi artık gerçek bir parola doğrulaması ve başarısız deneme kilitlemesiyle korunuyor.", sonKontrol: "2026-12-05" },
-  { id: "GVN-02", baslik: "Oturum çerezleri (cookie) güvenliği", durum: "Güvenli", aciklama: "Tüm oturum çerezleri HttpOnly olarak işaretli ve canlı ortamda yalnızca HTTPS üzerinden iletilecek şekilde ayarlandı.", sonKontrol: "2026-12-05" },
-  { id: "GVN-03", baslik: "Mükellef Paneli erişim kontrolü", durum: "Güvenli", aciklama: "Mükellef Paneli rotaları, diğer tüm paneller gibi kimlik doğrulama ara katmanına (middleware) eklendi.", sonKontrol: "2026-12-05" },
-  { id: "GVN-04", baslik: "Güvenlik başlıkları (HTTP headers)", durum: "Güvenli", aciklama: "Clickjacking ve MIME-sniffing saldırılarına karşı güvenlik başlıkları eklendi.", sonKontrol: "2026-12-05" },
-  { id: "GVN-05", baslik: "İki aşamalı doğrulama (2FA)", durum: "Önerilir", aciklama: "Roller & İzinler sayfasından kurucu hesabınız için Authenticator uygulamasıyla 2 aşamalı doğrulamayı etkinleştirmenizi öneririz.", sonKontrol: "2026-12-05" },
-];
-
 export const sectorBusinesses = {
   dovizci: [
     { business: "Öz Döviz", contact: "Serkan Öz", email: "serkan@ozdoviz.com", plan: "Profesyonel", status: "Aktif" },

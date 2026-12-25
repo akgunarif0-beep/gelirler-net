@@ -25,13 +25,9 @@ import {
   activeLicenses as initialActiveLicensesRaw,
   planPricingInitial,
   systemLogsInitial,
-  backupHistoryInitial,
-  securityChecksInitial,
   type PlanPricing,
   type SystemLogSeverity,
   type SystemLogEntry,
-  type BackupLogEntry,
-  type SecurityCheckItem,
 } from "@/lib/mock-data";
 import { cn, formatDate, formatCurrency } from "@/lib/utils";
 import type { KullaniciKaydi, OdemeKaydi } from "@/lib/kullanicilar-store";
@@ -423,12 +419,6 @@ interface KurucuStoreValue {
   systemLogs: SystemLogEntry[];
   addSystemLog: (entry: { severity: SystemLogSeverity; category: string; message: string; kaynak?: string }) => void;
 
-  /** Kurucu > Ayarlar > Yedekleme & Güvenlik (demo özelliği — bkz. mock-data.ts). */
-  backupHistory: BackupLogEntry[];
-  runManualBackup: () => void;
-  securityChecks: SecurityCheckItem[];
-  rerunSecurityScan: () => void;
-
   /** Kurucu > Ayarlar > Roller & İzinler — 2 aşamalı doğrulama. */
   twoFactor: TwoFactorState;
   enableTwoFactor: (method: TwoFactorMethod, secret?: string) => void;
@@ -657,11 +647,8 @@ export function KurucuStoreProvider({
   }, []);
 
   const [systemLogs, setSystemLogs] = useState<SystemLogEntry[]>(systemLogsInitial);
-  const [backupHistory, setBackupHistory] = useState<BackupLogEntry[]>(backupHistoryInitial);
-  const [securityChecks, setSecurityChecks] = useState<SecurityCheckItem[]>(securityChecksInitial);
   const [twoFactor, setTwoFactor] = useState<TwoFactorState>(DEFAULT_TWO_FACTOR);
   const logIdRef = useRef(9200);
-  const backupIdRef = useRef(232);
 
   const [toasts, setToasts] = useState<ToastMsg[]>([]);
   const toastId = useRef(0);
@@ -1095,31 +1082,6 @@ export function KurucuStoreProvider({
     [pushToast, addSystemLog],
   );
 
-  const runManualBackup = useCallback<KurucuStoreValue["runManualBackup"]>(() => {
-    pushToast("Manuel yedekleme başlatıldı...", "info");
-    setTimeout(() => {
-      const now = new Date();
-      const pad = (n: number) => String(n).padStart(2, "0");
-      const time = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-      const id = `YDK-${backupIdRef.current++}`;
-      const size = `${(3.8 + Math.random() * 0.8).toFixed(1)} GB`;
-      const duration = `${2 + Math.floor(Math.random() * 2)} dk ${10 + Math.floor(Math.random() * 50)} sn`;
-      setBackupHistory((prev) => [{ id, time, type: "Manuel", status: "Başarılı", size, duration }, ...prev]);
-      pushToast("Manuel yedekleme başarıyla tamamlandı.", "success");
-      addSystemLog({ severity: "success", category: "Yedekleme", message: "Manuel yedekleme başarıyla tamamlandı." });
-    }, 1400);
-  }, [pushToast, addSystemLog]);
-
-  const rerunSecurityScan = useCallback<KurucuStoreValue["rerunSecurityScan"]>(() => {
-    pushToast("Güvenlik taraması başlatıldı...", "info");
-    setTimeout(() => {
-      const today = todayIso();
-      setSecurityChecks((prev) => prev.map((c) => ({ ...c, sonKontrol: today })));
-      pushToast("Güvenlik taraması tamamlandı: kritik açık bulunamadı.", "success");
-      addSystemLog({ severity: "success", category: "Güvenlik", message: "Planlı güvenlik taraması tamamlandı, kritik açık bulunamadı." });
-    }, 1200);
-  }, [pushToast, addSystemLog]);
-
   const enableTwoFactor = useCallback<KurucuStoreValue["enableTwoFactor"]>(
     (method, secret) => {
       setTwoFactor({
@@ -1202,10 +1164,6 @@ export function KurucuStoreProvider({
       updatePlanPricing,
       systemLogs,
       addSystemLog,
-      backupHistory,
-      runManualBackup,
-      securityChecks,
-      rerunSecurityScan,
       twoFactor,
       enableTwoFactor,
       disableTwoFactor,
@@ -1254,10 +1212,6 @@ export function KurucuStoreProvider({
       updatePlanPricing,
       systemLogs,
       addSystemLog,
-      backupHistory,
-      runManualBackup,
-      securityChecks,
-      rerunSecurityScan,
       twoFactor,
       enableTwoFactor,
       disableTwoFactor,

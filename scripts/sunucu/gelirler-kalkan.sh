@@ -87,7 +87,11 @@ rapor() {
   baslik "Yedekleme"
   local satir
   satir=$( (crontab -l 2>/dev/null; for u in gelirler; do crontab -l -u "$u" 2>/dev/null; done; cat /etc/cron.d/* 2>/dev/null) | grep -iE 'yedek|backup|pg_dump' || true)
-  if [ -n "$satir" ]; then echo "$satir" | sed -E 's/(KEY|SECRET|PASSWORD|PASS|TOKEN)=[^ ]*/\1=***/Ig; s/^/  /'; else uyari "Yedekleme cron kaydı bulunamadı."; fi
+  local zamanlayici
+  zamanlayici=$(systemctl list-timers --all --no-pager 2>/dev/null | grep -iE 'gelirler.*(yedek|backup)' || true)
+  if [ -n "$zamanlayici" ]; then tamam "Zamanlayıcı:"; echo "$zamanlayici" | sed 's/^/    /'; fi
+  if [ -n "$satir" ]; then echo "$satir" | sed -E 's/(KEY|SECRET|PASSWORD|PASS|TOKEN)=[^ ]*/\1=***/Ig; s/^/  /'; elif [ -z "$zamanlayici" ]; then uyari "Yedekleme zamanlayıcısı (cron/systemd) bulunamadı."; fi
+  if command -v gelirler-yedek >/dev/null; then gelirler-yedek durum 2>/dev/null | sed 's/^/  /'; fi
   for f in $(echo "$satir" | grep -oE '/[^ ]+\.(sh|mjs|js|py)|/usr/local/bin/[A-Za-z0-9_-]+' | sort -u); do
     [ -f "$f" ] && { echo "  --- $f (gizli değerler maskelendi) ---"; sed -E 's/((KEY|SECRET|PASSWORD|PASS|TOKEN)[A-Z_]*=)[^ ]+/\1***/Ig; s#(postgres(ql)?://[^:]+:)[^@]+@#\1***@#g' "$f" | sed 's/^/    /' | head -80; }
   done

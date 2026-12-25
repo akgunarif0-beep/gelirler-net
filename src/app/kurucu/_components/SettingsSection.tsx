@@ -5,12 +5,10 @@ import {
   Check,
   CheckCircle2,
   Copy,
-  DatabaseBackup,
   Info,
   KeyRound,
   Loader2,
   Mail,
-  RefreshCw,
   ScanLine,
   ShieldCheck,
   Smartphone,
@@ -19,12 +17,13 @@ import {
 } from "lucide-react";
 import { PageHeading, Card, SectionLabel } from "@/components/ui/Card";
 import { DataTable } from "@/components/ui/Table";
-import { Badge, StatusBadge } from "@/components/ui/Badge";
+import { Badge } from "@/components/ui/Badge";
 import { SubNavTabs } from "@/components/ui/SubNavTabs";
 import { useKurucuStore, type TwoFactorMethod } from "@/lib/kurucu-store";
 import type { SystemLogSeverity } from "@/lib/mock-data";
 import { generateBase32Secret, formatSecretForDisplay, verifyTotp } from "@/lib/totp";
 import { BillingIntegrationsSection } from "./BillingIntegrationsSection";
+import { YedeklemeGuvenlik } from "./YedeklemeGuvenlik";
 
 const ROLES_TABLE = [
   { role: "Sahip", users: "Kullanıcı, Lisans, Faturalama, Ayarlar", access: "Tam Yetki" },
@@ -499,103 +498,7 @@ function SystemLogsTab() {
   );
 }
 
-/* ---------------------------------------------------------------------- */
-/* Yedekleme & Güvenlik — demo özelliği (bkz. mock-data.ts üstteki not)     */
-/* ---------------------------------------------------------------------- */
-
+/* Yedekleme & Güvenlik — gerçek sunucu yedekleri (bkz. YedeklemeGuvenlik.tsx) */
 function BackupAndSecurityTab() {
-  const store = useKurucuStore();
-  const backupHistory = store?.backupHistory ?? [];
-  const securityChecks = store?.securityChecks ?? [];
-  const [backingUp, setBackingUp] = useState(false);
-  const [scanning, setScanning] = useState(false);
-
-  const sonYedekleme = backupHistory[0];
-  const kritikAcikSayisi = securityChecks.filter((c) => c.durum !== "Güvenli").length;
-
-  return (
-    <div className="flex flex-col gap-5">
-      <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-        <strong>Demo/Simülasyon:</strong> Bu proje şu an gerçek bir production sunucusunda çalışmadığından,
-        bu sayfa gerçek bir yedekleme altyapısını değil, günlük yedekleme takibini ve güvenlik kontrol
-        listesini temsil eder.
-      </div>
-
-      <Card className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <DatabaseBackup size={16} className="text-primary" />
-            <SectionLabel>GÜNLÜK YEDEKLEME</SectionLabel>
-          </div>
-          <button
-            type="button"
-            disabled={backingUp}
-            onClick={() => {
-              setBackingUp(true);
-              store?.runManualBackup();
-              setTimeout(() => setBackingUp(false), 1500);
-            }}
-            className="flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1B3696] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {backingUp ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
-            {backingUp ? "Yedekleniyor..." : "Şimdi Yedekle"}
-          </button>
-        </div>
-        <p className="text-xs text-muted-text">
-          Otomatik yedekleme her gün 03:00&apos;te çalışır ve şifreli olarak saklanır.
-          {sonYedekleme ? ` Son yedekleme: ${sonYedekleme.time} (${sonYedekleme.status}).` : ""}
-        </p>
-        <DataTable
-          columns={[
-            { key: "id", label: "Yedek No" },
-            { key: "time", label: "Zaman" },
-            { key: "type", label: "Tür" },
-            { key: "size", label: "Boyut" },
-            { key: "duration", label: "Süre" },
-            { key: "Durum", label: "Durum" },
-          ]}
-          rows={backupHistory.map((b) => ({ ...b, Durum: b.status }))}
-          rowKey={(row) => row.id}
-        />
-      </Card>
-
-      <Card className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <ShieldCheck size={16} className="text-primary" />
-            <SectionLabel>
-              GÜVENLİK TARAMASI {kritikAcikSayisi > 0 ? `(${kritikAcikSayisi} öneri)` : "(Her Şey Güvenli)"}
-            </SectionLabel>
-          </div>
-          <button
-            type="button"
-            disabled={scanning}
-            onClick={() => {
-              setScanning(true);
-              store?.rerunSecurityScan();
-              setTimeout(() => setScanning(false), 1300);
-            }}
-            className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground/80 transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {scanning ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
-            {scanning ? "Taranıyor..." : "Yeniden Tara"}
-          </button>
-        </div>
-        <div className="flex flex-col divide-y divide-border">
-          {securityChecks.map((c) => (
-            <div key={c.id} className="flex items-start justify-between gap-3 py-2.5 text-sm">
-              <div className="flex flex-col gap-0.5">
-                <span className="font-medium text-foreground">{c.baslik}</span>
-                <span className="text-xs text-muted-text">{c.aciklama}</span>
-              </div>
-              <div className="flex shrink-0 flex-col items-end gap-1">
-                <StatusBadge status={c.durum} />
-                <span className="text-[11px] text-muted-text">{c.sonKontrol}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </Card>
-    </div>
-  );
+  return <YedeklemeGuvenlik />;
 }
