@@ -1,5 +1,7 @@
 "use server";
 
+import { istemciIpBul } from "@/lib/istemci-ip";
+
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import {
@@ -58,10 +60,8 @@ const SECURE_COOKIE = process.env.NODE_ENV === "production";
 
 async function istemciIp(): Promise<string | null> {
   const h = await headers();
-  // Caddy, gelen istemcinin gerçek IP'sini X-Forwarded-For'un başına yazar ve
-  // dışarıdan gelen sahte X-Forwarded-For başlıklarını kabul etmez.
-  const xff = h.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return xff || h.get("x-real-ip") || null;
+  // Cloudflare arkasında gerçek IP CF-Connecting-IP'dedir (bkz. lib/istemci-ip.ts)
+  return istemciIpBul(h);
 }
 
 async function kodlariGonder(

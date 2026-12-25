@@ -1,12 +1,14 @@
 "use server";
 
+import { istemciIpBul } from "@/lib/istemci-ip";
+
 import { headers } from "next/headers";
 import { getSession } from "@/lib/auth";
 import { sistemLoglariniOku, sistemLoguYaz, type SistemLogGirdisi, type SistemLogKaydi } from "@/lib/sistem-log-store";
 
 async function istemciIp(): Promise<string | null> {
   const h = await headers();
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
+  return istemciIpBul(h);
 }
 
 const PANELLER = new Set(["mukellef", "smmm"]);

@@ -1,5 +1,7 @@
 "use server";
 
+import { istemciIpBul } from "@/lib/istemci-ip";
+
 import { cookies, headers } from "next/headers";
 import { getSession, LICENSE_COOKIE } from "@/lib/auth";
 import { isKayitRolu } from "@/lib/roles";
@@ -13,7 +15,7 @@ const siteAdresi = () => (process.env.NEXT_PUBLIC_SITE_URL || "https://gelirler.
 
 async function istemciIp(): Promise<string> {
   const h = await headers();
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "127.0.0.1";
+  return istemciIpBul(h) ?? "127.0.0.1";
 }
 
 /**

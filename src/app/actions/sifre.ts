@@ -1,5 +1,7 @@
 "use server";
 
+import { istemciIpBul } from "@/lib/istemci-ip";
+
 import { randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -75,7 +77,7 @@ async function cerezSil() {
 
 async function istemciIp(): Promise<string | null> {
   const h = await headers();
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
+  return istemciIpBul(h);
 }
 
 /** Kayıtlı olmayan e-postalarda yanıt süresinden bile ipucu vermemek için

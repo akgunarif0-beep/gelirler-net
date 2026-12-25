@@ -1,5 +1,7 @@
 "use server";
 
+import { istemciIpBul } from "@/lib/istemci-ip";
+
 import { cookies, headers } from "next/headers";
 import { kurucuImzasiOlustur } from "@/lib/kurucu-imza";
 import { isPaytrConfigured } from "@/lib/paytr";
@@ -132,7 +134,7 @@ export async function login(formData: FormData) {
         panel: kayit.rol,
         kullaniciAdi: kayit.adSoyadUnvan,
         kullaniciTipi: "Yönetici",
-        ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null,
+        ip: istemciIpBul(h),
       },
       [{ modul: "Oturum", islem: "Giriş Yapıldı", aciklama: h.get("user-agent")?.slice(0, 200) ?? undefined }],
     );
@@ -324,7 +326,7 @@ export async function logout() {
     if (email && rol && !store0.get(KURUCU_IDENTITY_COOKIE) && (rol === "mukellef" || rol === "smmm")) {
       const h = await headers();
       await sistemLoguYaz(
-        { email, panel: rol, kullaniciTipi: "Yönetici", ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() || null },
+        { email, panel: rol, kullaniciTipi: "Yönetici", ip: istemciIpBul(h) },
         [{ modul: "Oturum", islem: "Çıkış Yapıldı" }],
       );
     }

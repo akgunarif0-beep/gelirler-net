@@ -1,0 +1,2 @@
+# Sunucu betikleri Windows'ta da LF satır sonuyla kalsın (bash \r ile çalışmaz)
+*.sh text eol=lf

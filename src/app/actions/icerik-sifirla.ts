@@ -1,5 +1,7 @@
 "use server";
 
+import { istemciIpBul } from "@/lib/istemci-ip";
+
 import { headers } from "next/headers";
 import { getSession } from "@/lib/auth";
 import { createAdminClient, isSupabaseAdminConfigured } from "@/lib/supabase/admin";
@@ -27,7 +29,7 @@ async function musteri() {
 
 async function istemciIp(): Promise<string | null> {
   const h = await headers();
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
+  return istemciIpBul(h);
 }
 
 function maskeleEmail(e: string) {
