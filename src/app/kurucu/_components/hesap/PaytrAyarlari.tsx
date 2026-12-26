@@ -42,7 +42,7 @@ function KaynakRozeti({ k, maske }: { k: "ortam" | "panel" | "yok"; maske?: stri
   return (
     <span className="flex items-center gap-1 text-[11px] font-semibold text-success-text">
       <CheckCircle2 size={12} /> {maske ? `${maske} · ` : ""}
-      {k === "ortam" ? "sunucu ayar dosyasında" : "panelde şifreli kayıtlı"}
+      {k === "ortam" ? "sunucu ayar dosyasından" : "panelde kayıtlı"}
     </span>
   );
 }
@@ -123,11 +123,18 @@ export function PaytrAyarlari() {
     setKaydediliyor(false);
     setSilOnay(false);
     if (r.ok) {
+      const kimlikDegisti = sil || Boolean(key || salt || merchantId);
       setKey("");
       setSalt("");
       setMerchantId(undefined);
       setKayitMesaj({ ok: true, mesaj: sil ? "Panelde kayıtlı mağaza bilgileri silindi." : "Ayarlar kaydedildi." });
       await yenile();
+      if (kimlikDegisti) {
+        // Yeni mağaza bilgileri hemen PayTR'ye karşı doğrulanır
+        setTestEdiliyor(true);
+        setTest(await paytrBaglantiTesti().catch(() => ({ ok: false, mesaj: "Sunucuya ulaşılamadı." })));
+        setTestEdiliyor(false);
+      }
     } else setKayitMesaj({ ok: false, mesaj: r.hata });
   };
 
@@ -151,9 +158,8 @@ export function PaytrAyarlari() {
         type={gizli ? "password" : "text"}
         autoComplete="off"
         value={deger}
-        disabled={d.kaynak[k] === "ortam"}
         onChange={(e) => set(e.target.value.trim())}
-        placeholder={d.kaynak[k] === "ortam" ? "Sunucu ayar dosyasından okunuyor" : d.kaynak[k] === "panel" ? "Değiştirmek için yeni değeri yazın" : ipucu}
+        placeholder={d.kaynak[k] === "yok" ? ipucu : k === "id" ? `Kayıtlı: ${d.merchantIdMaske} — değiştirmek için yazın` : "Kayıtlı — değiştirmek için yeni değeri yazın"}
         className={girdi}
       />
     </label>
@@ -182,7 +188,8 @@ export function PaytrAyarlari() {
           <span className="text-sm font-bold text-foreground">Mağaza bilgileri</span>
           <span className="text-xs text-muted-text">
             PayTR Mağaza Paneli &gt; <b>Destek &amp; Kurulum &gt; Entegrasyon Bilgileri</b> sayfasında yer alır (yalnızca Ana Kullanıcı ve Teknik Kullanıcı görebilir). Parola
-            ve Gizli Anahtar veritabanında şifreli saklanır, bu ekrana bir daha gösterilmez.
+            ve Gizli Anahtar veritabanında şifreli saklanır, bu ekrana bir daha gösterilmez. Panelde girilen değer sunucu ayar dosyasındakinin yerine geçer;
+            yalnızca değiştirmek istediğiniz alanı doldurup “Ayarları kaydet”e basın.
           </span>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -256,7 +263,7 @@ export function PaytrAyarlari() {
             silOnay ? (
               <>
                 <button type="button" onClick={() => void kaydet(true)} className="flex items-center gap-1.5 rounded-lg bg-destructive px-3 py-2 text-xs font-semibold text-white">
-                  <Trash2 size={13} /> Evet, panelde kayıtlı mağaza bilgilerini sil
+                  <Trash2 size={13} /> Evet, sil (sunucu ayar dosyasındakiler kullanılır)
                 </button>
                 <button type="button" onClick={() => setSilOnay(false)} className={ikinciButon}>
                   Vazgeç

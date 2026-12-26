@@ -4,10 +4,10 @@ import { createAdminClient, isSupabaseAdminConfigured } from "@/lib/supabase/adm
 /**
  * PayTR mağaza bilgileri ve ödeme ayarları — yalnızca sunucuda.
  *
- * Mağaza bilgileri iki yerden gelebilir:
- *  1) Sunucu ortam değişkenleri (PAYTR_MERCHANT_ID / _KEY / _SALT / PAYTR_TEST_MODE) — tanımlıysa her zaman önceliklidir.
- *  2) Kurucu Paneli > Faturalama & Entegrasyon > PayTR ekranından girilen değerler. Mağaza Parola ve Gizli Anahtar
+ * Mağaza bilgileri iki yerden gelebilir; her alan için panelde girilen değer önceliklidir:
+ *  1) Kurucu Paneli > Faturalama & Entegrasyon > PayTR ekranından girilen değerler. Mağaza Parola ve Gizli Anahtar
  *     veritabanında AES-256-GCM ile şifreli saklanır; tarayıcıya hiçbir zaman geri gönderilmez.
+ *  2) Panelde değer yoksa sunucu ortam değişkenleri (PAYTR_MERCHANT_ID / _KEY / _SALT / PAYTR_TEST_MODE).
  * Şifreleme anahtarı AYAR_SIFRELEME_ANAHTARI ortam değişkeninden (yoksa SUPABASE_SECRET_KEY'den) türetilir.
  */
 
@@ -115,11 +115,12 @@ export async function paytrYapilandirmasi(): Promise<PaytrYapilandirma> {
   const k = await kayitliOku();
   const dbKey = coz(k.keySifreli);
   const dbSalt = coz(k.saltSifreli);
-  const kaynak = (e: string, db: string): Kaynak => (e ? "ortam" : db ? "panel" : "yok");
+  const dbId = (k.merchantId ?? "").trim();
+  const kaynak = (e: string, db: string): Kaynak => (db ? "panel" : e ? "ortam" : "yok");
   const kimlik = {
-    id: env("PAYTR_MERCHANT_ID") || (k.merchantId ?? "").trim(),
-    key: env("PAYTR_MERCHANT_KEY") || dbKey,
-    salt: env("PAYTR_MERCHANT_SALT") || dbSalt,
+    id: dbId || env("PAYTR_MERCHANT_ID"),
+    key: dbKey || env("PAYTR_MERCHANT_KEY"),
+    salt: dbSalt || env("PAYTR_MERCHANT_SALT"),
   };
   const ayar = ayarTemizle(k);
   const envMod = env("PAYTR_TEST_MODE");
@@ -131,7 +132,7 @@ export async function paytrYapilandirmasi(): Promise<PaytrYapilandirma> {
     hazir: Boolean(kimlik.id && kimlik.key && kimlik.salt),
     testMode,
     kaynak: {
-      id: kaynak(env("PAYTR_MERCHANT_ID"), k.merchantId ?? ""),
+      id: kaynak(env("PAYTR_MERCHANT_ID"), dbId),
       key: kaynak(env("PAYTR_MERCHANT_KEY"), dbKey),
       salt: kaynak(env("PAYTR_MERCHANT_SALT"), dbSalt),
       mod: ayar.mod ? "panel" : envMod ? "ortam" : "varsayilan",
