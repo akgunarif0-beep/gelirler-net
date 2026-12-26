@@ -3,6 +3,9 @@ import { PublicHeader } from "@/components/public/PublicHeader";
 import { PublicFooter } from "@/components/public/PublicFooter";
 import { readPlanPricing } from "@/lib/plan-pricing-store";
 import { OdemeForm } from "./_components/OdemeForm";
+import { getSession } from "@/lib/auth";
+import { isKayitRolu } from "@/lib/roles";
+import { paytrHazirMi } from "@/lib/paytr-ayar";
 
 // Fiyatlar her istekte src/data/plan-pricing.json'dan (bkz. plan-pricing-store.ts)
 // okunur; Kurucu Paneli'nden yapılan bir fiyat güncellemesi burada da sayfa
@@ -29,7 +32,8 @@ export default async function OdemePage({
   const planSlug = resolvePlanSlug(planParam);
   const planName = PLAN_SLUG_TO_NAME[planSlug];
 
-  const planPricing = await readPlanPricing();
+  const [planPricing, session, paytrHazir] = await Promise.all([readPlanPricing(), getSession(), paytrHazirMi()]);
+  const girisli = Boolean(session && !session.isKurucu && isKayitRolu(session.role));
   const plan =
     planPricing.find((p) => p.plan === planName && !p.custom) ??
     planPricing.find((p) => !p.custom) ??
@@ -54,7 +58,7 @@ export default async function OdemePage({
               Ödeme sıklığını seç, toplam tutarı gör ve devam et.
             </p>
           </div>
-          <OdemeForm plan={plan} />
+          <OdemeForm plan={plan} planSlug={planSlug} girisli={girisli} paytrHazir={paytrHazir} />
         </div>
       </div>
       <PublicFooter />

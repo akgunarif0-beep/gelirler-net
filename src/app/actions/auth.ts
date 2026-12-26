@@ -56,7 +56,14 @@ const kurucuLoginAttempts = new Map<string, { count: number; lockedUntil: number
  * saldırganın hangi e-postaların kayıtlı olduğunu denemesini (user
  * enumeration) zorlaştırmak için kasıtlıdır.
  */
+/** Girişten sonra dönülecek iç adres: yalnızca "/" ile başlayan, başka siteye çıkmayan yollar kabul edilir. */
+function guvenliDonus(v: FormDataEntryValue | null): string | null {
+  const s = String(v ?? "").trim();
+  return /^\/(?![\/\\])[\w\-./?=&%]*$/.test(s) && s.length <= 200 ? s : null;
+}
+
 export async function login(formData: FormData) {
+  const sonra = guvenliDonus(formData.get("sonra"));
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   if (!email || !password) {
@@ -142,7 +149,7 @@ export async function login(formData: FormData) {
   } catch {
     // Günlük yazılamasa da giriş engellenmez.
   }
-  redirect(`/${kayit.rol}`);
+  redirect(sonra ?? `/${kayit.rol}`);
 }
 
 /**

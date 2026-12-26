@@ -2,50 +2,26 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
-import { KrediKartiOdemeModal } from "@/components/ui/KrediKartiOdemeModal";
+import { PaytrOdemeModal } from "@/components/ui/PaytrOdemeModal";
 import type { PlanPricing } from "@/lib/mock-data";
 
 type BillingCycle = "aylik" | "yillik";
 
 /**
- * Herkese açık /odeme sayfasının istemci tarafı: aylık/yıllık ödeme sıklığı
- * seçimi, seçime göre hesaplanan toplam tutar ve (mock) kredi kartı ödeme
- * akışı. Gerçek bir ödeme kuruluşuna bağlı değildir — bkz. KrediKartiOdemeModal.
+ * Herkese açık /odeme sayfasının istemci tarafı: aylık/yıllık ödeme sıklığı seçimi ve PayTR güvenli ödeme formu
+ * (iFrame API). Kart bilgileri yalnızca PayTR'nin sayfasında girilir. Ödeme bir hesaba bağlı lisans olarak
+ * tanımlandığı için giriş yapmamış ziyaretçi önce giriş yapar / hesap oluşturur, sonra bu sayfaya döner.
  */
-export function OdemeForm({ plan }: { plan: PlanPricing }) {
+export function OdemeForm({ plan, planSlug, girisli, paytrHazir }: { plan: PlanPricing; planSlug: string; girisli: boolean; paytrHazir: boolean }) {
   const [cycle, setCycle] = useState<BillingCycle>("aylik");
   const [odemeAcik, setOdemeAcik] = useState(false);
-  const [tamamlandi, setTamamlandi] = useState(false);
+  const donus = encodeURIComponent(`/odeme?plan=${planSlug}`);
 
   const toplam = cycle === "aylik" ? plan.monthly : plan.yearlyMonthly * 12;
   const toplamLabel = formatCurrency(toplam);
   const cycleLabel = cycle === "aylik" ? "Aylık" : "Yıllık (peşin)";
-
-  if (tamamlandi) {
-    return (
-      <div className="flex flex-col items-center gap-4 rounded-2xl border border-border bg-card p-7 text-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-success-bg text-success-text">
-          <Check size={22} />
-        </div>
-        <div>
-          <h2 className="text-base font-bold text-foreground">Ödemeniz alındı</h2>
-          <p className="mt-1.5 text-sm text-muted-text">
-            {plan.plan} planı · {cycleLabel} · {toplamLabel} için ödeme
-            simülasyonu tamamlandı. Hesabını oluşturarak hemen kullanmaya
-            başlayabilirsin.
-          </p>
-        </div>
-        <Link
-          href="/kayit-ol"
-          className="w-full rounded-lg bg-primary px-4 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-[#1B3696]"
-        >
-          Hesap Oluştur
-        </Link>
-      </div>
-    );
-  }
 
   return (
     <div className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-7">
@@ -116,29 +92,45 @@ export function OdemeForm({ plan }: { plan: PlanPricing }) {
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={() => setOdemeAcik(true)}
-        className="flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1B3696]"
-      >
-        <Lock size={13} />
-        Ödemeye Geç — {toplamLabel}
-      </button>
+      {!paytrHazir ? (
+        <p className="rounded-lg bg-amber-50 px-3 py-2.5 text-center text-xs font-medium text-amber-900">
+          Çevrimiçi ödeme şu an kapalı. Abonelik için destek@gelirler.net adresine yazabilirsin.
+        </p>
+      ) : girisli ? (
+        <button
+          type="button"
+          onClick={() => setOdemeAcik(true)}
+          className="flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1B3696]"
+        >
+          <Lock size={13} />
+          Ödemeye Geç — {toplamLabel}
+        </button>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <Link
+            href={`/giris?sonra=${donus}`}
+            className="flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1B3696]"
+          >
+            <Lock size={13} />
+            Giriş yap ve öde — {toplamLabel}
+          </Link>
+          <Link href="/kayit-ol" className="text-center text-xs font-semibold text-primary hover:underline">
+            Hesabın yok mu? Ücretsiz hesap oluştur
+          </Link>
+        </div>
+      )}
       <p className="text-center text-[11.5px] text-muted-text">
-        Kart bilgilerin yalnızca bu demo ortamında simüle edilir, gerçek bir
-        tahsilat yapılmaz.
+        Ödeme PayTR güvencesiyle alınır; kart bilgilerin gelirler.net&apos;e iletilmez ve saklanmaz.
       </p>
 
       {odemeAcik ? (
-        <KrediKartiOdemeModal
-          title={`${plan.plan} Planı — Abonelik Başlat`}
-          summaryLabel={`${plan.plan} · ${cycleLabel}`}
-          amountLabel={toplamLabel}
+        <PaytrOdemeModal
+          baslik={`${plan.plan} Planı — Abonelik Başlat`}
+          ozet={`${plan.plan} · ${cycleLabel}`}
+          tutarEtiketi={toplamLabel}
+          plan={plan.plan}
+          donem={cycle}
           onClose={() => setOdemeAcik(false)}
-          onSuccess={() => {
-            setOdemeAcik(false);
-            setTamamlandi(true);
-          }}
         />
       ) : null}
     </div>

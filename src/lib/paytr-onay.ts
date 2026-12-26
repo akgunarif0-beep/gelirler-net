@@ -17,6 +17,18 @@ export async function odemeyiOnayla(
   const sonuclanan = await siparisSonuclandir(siparis.merchantOid, { durum: "odendi", odenenTutar: odenen, odemeTipi: odemeTipi || "card" });
   if (!sonuclanan) return false;
 
+  // Test modunda alınan ödeme gerçek değildir: lisans süresi ve gelir kayıtları değiştirilmez (yalnızca günlüğe yazılır)
+  if (siparis.testMode) {
+    try {
+      await sistemLoguYaz({ email: siparis.email, panel: siparis.rol || "mukellef", kullaniciTipi: "Sistem" }, [
+        { modul: "Lisans", islem: "Test ödemesi alındı (lisans değişmedi)", islemId: siparis.merchantOid, aciklama: `${siparis.plan} · ${odenen.toLocaleString("tr-TR")} ₺ · PayTR test modu` },
+      ]);
+    } catch {
+      /* günlük yazılamasa da işlem geçerli */
+    }
+    return true;
+  }
+
   const kayit = await getKayitByEmail(siparis.email);
   const simdi = Date.now();
   const taban = kayit?.licenseUntil && new Date(kayit.licenseUntil).getTime() > simdi ? new Date(kayit.licenseUntil) : new Date(simdi);

@@ -14,9 +14,11 @@ const GIRIS_ERROR_MESSAGES: Record<string, string> = {
 export default async function GirisPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; kayit?: string; sifre?: string }>;
+  searchParams: Promise<{ error?: string; kayit?: string; sifre?: string; sonra?: string }>;
 }) {
-  const { error, kayit, sifre } = await searchParams;
+  const { error, kayit, sifre, sonra } = await searchParams;
+  // Yalnızca site içi adresler (bkz. actions/auth.ts guvenliDonus)
+  const donus = sonra && /^\/(?![\/\\])/.test(sonra) && sonra.length <= 200 ? sonra : "";
 
   return (
     <div className="flex flex-1 items-center justify-center bg-background px-4 py-10">
@@ -50,7 +52,14 @@ export default async function GirisPage({
           </p>
         ) : null}
 
+        {donus.startsWith("/odeme") ? (
+          <p className="mb-4 rounded-lg bg-[#EFF6FF] px-3 py-2 text-xs font-medium text-primary">
+            Ödemeye devam etmek için hesabınla giriş yap.
+          </p>
+        ) : null}
+
         <form action={login} className="flex flex-col gap-3">
+          {donus ? <input type="hidden" name="sonra" value={donus} /> : null}
           <label className="flex flex-col gap-1.5 text-sm">
             <span className="font-medium text-foreground">E-posta</span>
             <input

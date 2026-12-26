@@ -16,6 +16,7 @@ export function OdemeSonucu({ merchantOid, ilkDurum }: { merchantOid: string; il
   const [durum, setDurum] = useState<"bekliyor" | "odendi" | "basarisiz" | "yok" | "zaman">("bekliyor");
   const [rol, setRol] = useState("");
   const [hata, setHata] = useState("");
+  const [test, setTest] = useState(false);
   useEffect(() => {
     // PayTR iFrame'i içinde açıldıysak üst pencereye geç; sorgulamayı orada yap
     if (window.top && window.top !== window.self) {
@@ -30,6 +31,7 @@ export function OdemeSonucu({ merchantOid, ilkDurum }: { merchantOid: string; il
       const s = await paytrSiparisDurumu(merchantOid).catch(() => null);
       if (iptal) return;
       if (s?.rol) setRol(s.rol);
+      if (s?.test) setTest(true);
       if (s?.durum === "odendi" || s?.durum === "basarisiz" || s?.durum === "yok") {
         setDurum(s.durum);
         if (s.hata) setHata(s.hata);
@@ -60,8 +62,12 @@ export function OdemeSonucu({ merchantOid, ilkDurum }: { merchantOid: string; il
       ) : durum === "odendi" ? (
         <>
           <CheckCircle2 size={40} className="text-success" />
-          <h1 className="text-lg font-bold">Ödeme alındı, lisansınız tanımlandı</h1>
-          <p className="text-sm text-muted-text">Teşekkür ederiz. Faturanız e-posta adresinize iletilecektir.</p>
+          <h1 className="text-lg font-bold">{test ? "Test ödemesi başarılı" : "Ödeme alındı, lisansınız tanımlandı"}</h1>
+          <p className="text-sm text-muted-text">
+            {test
+              ? "PayTR test modunda gerçek çekim yapılmaz; bu yüzden lisans süreniz değiştirilmedi. Entegrasyon çalışıyor."
+              : "Teşekkür ederiz. Faturanız e-posta adresinize iletilecektir."}
+          </p>
           <Link href={`/${rol || "mukellef"}?lisans=aktif`} className="mt-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1B3696]">
             Panele git
           </Link>

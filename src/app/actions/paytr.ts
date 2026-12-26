@@ -78,7 +78,7 @@ export async function paytrOdemeBaslat(
  * Ödeme sonucu sayfası bu işlemi birkaç saniyede bir sorar. Ödeme onaylandıysa
  * lisans çerezini hemen tazeler ki müşteri panele girer girmez lisanslı görsün.
  */
-export async function paytrSiparisDurumu(merchantOid: string): Promise<{ durum: PaytrSiparisi["durum"] | "yok"; rol?: string; hata?: string | null; plan?: string; donem?: string }> {
+export async function paytrSiparisDurumu(merchantOid: string): Promise<{ durum: PaytrSiparisi["durum"] | "yok"; rol?: string; hata?: string | null; plan?: string; donem?: string; test?: boolean }> {
   const session = await getSession();
   if (!session || !/^[A-Z0-9]{8,64}$/.test(merchantOid)) return { durum: "yok" };
   const s = await siparisGetir(merchantOid);
@@ -95,7 +95,7 @@ export async function paytrSiparisDurumu(merchantOid: string): Promise<{ durum: 
       });
     }
   }
-  return { durum: s.durum, rol: s.rol, hata: s.hata, plan: s.plan, donem: s.donem };
+  return { durum: s.durum, rol: s.rol, hata: s.hata, plan: s.plan, donem: s.donem, test: s.testMode };
 }
 
 /* ------------------------------------------------------------------ */
