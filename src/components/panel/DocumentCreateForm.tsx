@@ -69,8 +69,11 @@ function formatDateInput(value?: string): string {
   return `${m[3]}.${m[2]}.${m[1]}`;
 }
 
+/** Sayı alanları (type="number") noktalı ondalık verir ("2083.3333"); elle/eski kayıtlarda
+ * Türkçe biçim ("2.083,33") de olabilir. Virgül varsa nokta binlik ayırıcıdır, yoksa ondalıktır. */
 function parseNum(v: string): number {
-  const n = parseFloat((v ?? "0").replace(/\./g, "").replace(",", "."));
+  const s = (v ?? "0").trim();
+  const n = s.includes(",") ? parseFloat(s.replace(/\./g, "").replace(",", ".")) : parseFloat(s);
   return Number.isNaN(n) ? 0 : n;
 }
 

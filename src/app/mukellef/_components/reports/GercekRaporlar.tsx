@@ -6,6 +6,7 @@
  * ayrı dosyalarda kalır). Kayıt yoksa tablolar boş, özetler sıfır görünür.
  */
 
+import { odemeDurumu } from "@/lib/odeme-durumu";
 import { Fragment, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, Info } from "lucide-react";
 import { DonutChart, StatTile } from "@/components/ui/Charts";
@@ -58,6 +59,8 @@ export interface FaturaKaydi {
   kdv: number;
   doviz: string;
   durum: string;
+  /** Tahsil/ödeme sonrası kalan (TL) — bkz. lib/odeme-durumu.ts */
+  kalan: number;
   tip: string;
   proje: string;
   kdvDagilimi: Record<string, { matrah: number; kdv: number }>;
@@ -91,6 +94,7 @@ export function faturaOku(r: Record<string, string>): FaturaKaydi {
     kdv: kdvHam * carp,
     doviz,
     durum: r.durum || "—",
+    kalan: odemeDurumu(r, "tahsilat").kalan * carp,
     tip: r.faturaTipi || "—",
     proje: r.__proje || "",
     kdvDagilimi: Object.fromEntries(
@@ -418,7 +422,7 @@ export function CariYaslandirmaRaporuGercek() {
     // Tahsil edilmemiş satış faturaları (vade tarihine, yoksa fatura tarihine göre)
     for (const f of faturalar(store, SATIS_MODULLERI)) {
       if (/ödendi|tahsil|iptal/i.test(f.durum)) continue;
-      ekle(f.cari, `Fatura ${f.no}`, f.vade ?? f.tarih, f.toplam);
+      ekle(f.cari, `Fatura ${f.no}`, f.vade ?? f.tarih, f.kalan);
     }
     // Cari açılış bakiyeleri (borcu olan müşteriler)
     for (const c of extra(store, "musteri-tedarikci/cari-listesi")) {
