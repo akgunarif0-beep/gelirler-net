@@ -289,6 +289,7 @@ export function BillingIntegrationsSection() {
       <Card className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <SectionLabel>SANAL POS ENTEGRASYONU</SectionLabel>
+          {provider === "PayTR" ? null : (
           <span
             className={cn(
               "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold",
@@ -305,6 +306,7 @@ export function BillingIntegrationsSection() {
             />
             {billing.pos.connected ? "Bağlı" : "Bağlı Değil"}
           </span>
+          )}
         </div>
 
         {provider !== "PayTR" ? (

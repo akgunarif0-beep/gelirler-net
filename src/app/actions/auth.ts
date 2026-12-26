@@ -4,7 +4,7 @@ import { istemciIpBul } from "@/lib/istemci-ip";
 
 import { cookies, headers } from "next/headers";
 import { kurucuImzasiOlustur } from "@/lib/kurucu-imza";
-import { isPaytrConfigured } from "@/lib/paytr";
+import { paytrHazirMi } from "@/lib/paytr-ayar";
 import { eskiSistemLoglariniTemizle, sistemLoguYaz } from "@/lib/sistem-log-store";
 import { redirect } from "next/navigation";
 import {
@@ -167,7 +167,7 @@ export async function activateLicense(
   // PayTR'nin doğrulanmış ödeme bildirimiyle tanımlanır — aksi halde herkes
   // bu işlemi doğrudan çağırıp ücretsiz lisans alabilirdi.
   const oturum = await getSession();
-  if (!oturum || !(oturum.isKurucu || (!isPaytrConfigured && process.env.NODE_ENV !== "production"))) {
+  if (!oturum || !(oturum.isKurucu || (process.env.NODE_ENV !== "production" && !(await paytrHazirMi())))) {
     redirect("/lisans-satin-al?error=odeme-gerekli");
   }
   const role = getRole(roleSlug);
