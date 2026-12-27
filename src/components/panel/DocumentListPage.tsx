@@ -1,5 +1,6 @@
 "use client";
 
+import { useKaliciSayi } from "@/lib/kalici-tercih";
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -162,7 +163,8 @@ export function DocumentListPage({
   const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  // Satır sayısı her liste için ayrı hatırlanır (bkz. lib/kalici-tercih.ts)
+  const [pageSize, setPageSize] = useKaliciSayi(`sayfa-boyutu:${config.key}`, 5, PAGE_SIZE_OPTIONS);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [viewRow, setViewRow] = useState<Record<string, string> | null>(null);
 

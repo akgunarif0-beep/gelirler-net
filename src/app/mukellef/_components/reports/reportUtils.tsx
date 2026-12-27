@@ -1,5 +1,6 @@
 "use client";
 
+import { useKaliciSayi } from "@/lib/kalici-tercih";
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download } from "lucide-react";
 import { downloadCsv } from "@/lib/utils";
@@ -35,7 +36,7 @@ export function ReportTable({
   pageSize?: number;
 }) {
   const [page, setPage] = useState(1);
-  const [size, setSize] = useState(pageSize);
+  const [size, setSize] = useKaliciSayi(`sayfa-boyutu:rapor:${fileBaseName}`, pageSize, PAGE_SIZE_OPTIONS);
 
   const totalPages = Math.max(1, Math.ceil(rows.length / size));
   const pageRows = useMemo(() => {
