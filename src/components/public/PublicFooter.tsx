@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ILETISIM } from "@/lib/iletisim-bilgileri";
+import { ILETISIM, whatsappLink } from "@/lib/iletisim-bilgileri";
 import { etbisGorunum } from "@/lib/etbis";
 
 const NAV_COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
@@ -19,6 +19,7 @@ const NAV_COLUMNS: { title: string; links: { label: string; href: string }[] }[]
       { label: "Yardım Merkezi", href: "/yardim-merkezi" },
       { label: "Güncellemeler", href: "/guncellemeler" },
       { label: "İletişim", href: "/iletisim" },
+      { label: "WhatsApp Destek", href: whatsappLink("Merhaba, gelirler.net hakkında bilgi almak istiyorum.") },
     ],
   },
   {
@@ -107,9 +108,15 @@ export async function PublicFooter() {
             <div className="mb-3 text-[11.5px] font-bold uppercase tracking-[0.6px] text-[#64748B]">{col.title}</div>
             <div className="flex flex-col gap-2 text-[13px]">
               {col.links.map((link) => (
-                <Link key={link.label} href={link.href} className="text-[#94A3B8] transition-colors hover:text-white">
-                  {link.label}
-                </Link>
+                link.href.startsWith("http") ? (
+                  <a key={link.label} href={link.href} target="_blank" rel="noopener noreferrer" className="text-[#94A3B8] transition-colors hover:text-white">
+                    {link.label}
+                  </a>
+                ) : (
+                  <Link key={link.label} href={link.href} className="text-[#94A3B8] transition-colors hover:text-white">
+                    {link.label}
+                  </Link>
+                )
               ))}
             </div>
           </nav>

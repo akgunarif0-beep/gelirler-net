@@ -210,3 +210,45 @@ async function sendOtpSms(no: string, msg: string): Promise<boolean> {
     return false;
   }
 }
+
+/** Web sitesi iletişim formu bildirimi — yanıtla denince doğrudan ziyaretçiye gider. */
+export async function sendIletisimBildirimi(
+  to: string[],
+  m: { adSoyad: string; sirket: string; eposta: string; telefon: string; konu: string; mesaj: string },
+): Promise<boolean> {
+  const satirlar = [
+    `Ad Soyad: ${m.adSoyad}`,
+    m.sirket ? `Şirket: ${m.sirket}` : "",
+    `E-posta: ${m.eposta}`,
+    m.telefon ? `Telefon: ${m.telefon}` : "",
+    `Konu: ${m.konu}`,
+  ].filter(Boolean);
+  const text = `Web sitesinden yeni iletişim mesajı\n\n${satirlar.join("\n")}\n\n${m.mesaj}`;
+  if (!RESEND_API_KEY) {
+    if (IS_PRODUCTION) return false;
+    console.log(`[gelistirme] ${to.join(", ")} adresine iletişim formu e-postası\n${text}`);
+    return true;
+  }
+  const html = `<!doctype html><html lang="tr"><body style="margin:0;background:#f5f7fb;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px" cellpadding="0" cellspacing="0">
+<tr><td style="padding:28px">
+<p style="margin:0 0 16px;font-size:18px;font-weight:bold">gelirler.net · İletişim formu</p>
+${satirlar.map((s) => `<p style="margin:0 0 6px;font-size:14px">${escapeHtml(s)}</p>`).join("\n")}
+<p style="margin:16px 0 0;font-size:14px;line-height:1.55;white-space:pre-wrap;border-top:1px solid #e2e8f0;padding-top:14px">${escapeHtml(m.mesaj)}</p>
+<p style="margin:18px 0 0;font-size:12px;color:#64748b">Bu e-postayı yanıtladığınızda yanıtınız doğrudan ziyaretçiye (${escapeHtml(m.eposta)}) gider. Mesaj Kurucu Paneli &gt; Destek Talepleri ekranında da listelenir.</p>
+</td></tr></table></td></tr></table></body></html>`;
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: DESTEK_EMAIL_FROM, to, reply_to: m.eposta, subject: `İletişim formu: ${m.konu} — ${m.adSoyad}`, text, html }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!res.ok) console.error("[bildirim] Resend hatası (iletişim)", res.status);
+    return res.ok;
+  } catch (err) {
+    console.error("[bildirim] iletişim e-postası gönderilemedi", err);
+    return false;
+  }
+}

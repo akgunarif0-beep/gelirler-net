@@ -14,7 +14,7 @@ const CSP = [
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
   "connect-src 'self'",
-  "frame-src 'self' https://www.paytr.com",
+  "frame-src 'self' https://www.paytr.com https://www.google.com https://maps.google.com",
   "worker-src 'self' blob:",
   "media-src 'self' blob: data:",
   "object-src 'none'",
