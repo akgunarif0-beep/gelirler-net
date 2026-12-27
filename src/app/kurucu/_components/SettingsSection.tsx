@@ -24,6 +24,7 @@ import type { SystemLogSeverity } from "@/lib/mock-data";
 import { generateBase32Secret, formatSecretForDisplay, verifyTotp } from "@/lib/totp";
 import { BillingIntegrationsSection } from "./BillingIntegrationsSection";
 import { YedeklemeGuvenlik } from "./YedeklemeGuvenlik";
+import { EtbisAyarlari } from "./EtbisAyarlari";
 
 const ROLES_TABLE = [
   { role: "Sahip", users: "Kullanıcı, Lisans, Faturalama, Ayarlar", access: "Tam Yetki" },
@@ -56,7 +57,10 @@ export function SettingsSection({ activeSlug = "genel" }: { activeSlug?: string 
       ) : activeSlug === "yedekleme-guvenlik" ? (
         <BackupAndSecurityTab />
       ) : (
-        <GeneralSettingsForm />
+        <div className="flex flex-col gap-4">
+          <GeneralSettingsForm />
+          <EtbisAyarlari />
+        </div>
       )}
     </div>
   );
