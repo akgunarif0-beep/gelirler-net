@@ -1,6 +1,7 @@
 import { PublicHeader } from "@/components/public/PublicHeader";
 import { PublicFooter } from "@/components/public/PublicFooter";
 import { IletisimForm } from "./_components/IletisimForm";
+import { ILETISIM } from "@/lib/iletisim-bilgileri";
 
 const KONU_BY_QUERY: Record<string, string> = {
   kurumsal: "Kurumsal plan teklifi",
@@ -32,6 +33,21 @@ export default async function IletisimPage({
         </div>
         <div className="mx-auto grid max-w-[920px] grid-cols-1 gap-8 lg:grid-cols-[1fr_1.3fr]">
           <div className="flex flex-col gap-5">
+            <div className="rounded-2xl border border-border bg-card p-6">
+              <div className="mb-1 text-xs font-semibold text-muted-text">TELEFON</div>
+              <a href={ILETISIM.telefonHref} className="text-sm font-semibold text-primary hover:underline">
+                {ILETISIM.telefon}
+              </a>
+              <div className="text-xs text-muted-text">Hafta içi 09:00–18:00</div>
+            </div>
+            <div className="rounded-2xl border border-border bg-card p-6">
+              <div className="mb-1 text-xs font-semibold text-muted-text">ADRES</div>
+              <address className="text-sm font-semibold not-italic leading-relaxed text-foreground">{ILETISIM.adres}</address>
+              <div className="mt-1 text-xs text-muted-text">{ILETISIM.sirket}</div>
+              <a href={ILETISIM.haritaHref} target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-block text-xs font-semibold text-primary hover:underline">
+                Haritada göster
+              </a>
+            </div>
             <div className="rounded-2xl border border-border bg-card p-6">
               <div className="mb-1 text-xs font-semibold text-muted-text">
                 E-POSTA

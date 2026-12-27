@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Lock } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { PaytrOdemeModal } from "@/components/ui/PaytrOdemeModal";
+import { ILETISIM } from "@/lib/iletisim-bilgileri";
 import type { PlanPricing } from "@/lib/mock-data";
 
 type BillingCycle = "aylik" | "yillik";
@@ -121,6 +122,13 @@ export function OdemeForm({ plan, planSlug, girisli, paytrHazir }: { plan: PlanP
       )}
       <p className="text-center text-[11.5px] text-muted-text">
         Ödeme PayTR güvencesiyle alınır; kart bilgilerin gelirler.net&apos;e iletilmez ve saklanmaz.
+      </p>
+      <p className="text-center text-[11.5px] text-muted-text">
+        Sorularınız için:{" "}
+        <a href={ILETISIM.telefonHref} className="font-semibold text-primary hover:underline">
+          {ILETISIM.telefon}
+        </a>{" "}
+        · {ILETISIM.eposta}
       </p>
 
       {odemeAcik ? (

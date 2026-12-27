@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ILETISIM } from "@/lib/iletisim-bilgileri";
 
 const SOCIALS: { label: string; icon: React.ReactNode }[] = [
   {
@@ -137,6 +138,29 @@ export function PublicFooter() {
               yönetimi.
             </p>
           </div>
+
+          <address className="flex flex-col gap-2 text-[13px] not-italic leading-relaxed text-[#94A3B8]">
+            <a href={ILETISIM.telefonHref} className="flex items-center gap-2 font-semibold text-[#CBD5E1] transition-colors hover:text-white">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z" />
+              </svg>
+              {ILETISIM.telefon}
+            </a>
+            <a href={`mailto:${ILETISIM.eposta}`} className="flex items-center gap-2 transition-colors hover:text-white">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="16" rx="2" />
+                <path d="m22 7-10 6L2 7" />
+              </svg>
+              {ILETISIM.eposta}
+            </a>
+            <a href={ILETISIM.haritaHref} target="_blank" rel="noopener noreferrer" className="flex items-start gap-2 transition-colors hover:text-white">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0" aria-hidden="true">
+                <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                <circle cx="12" cy="10" r="3" />
+              </svg>
+              <span>{ILETISIM.adres}</span>
+            </a>
+          </address>
 
           <a
             href="#"
