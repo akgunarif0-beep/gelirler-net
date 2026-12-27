@@ -3,6 +3,7 @@ import { KayitForm } from "./_components/KayitForm";
 
 const ERROR_MESSAGES: Record<string, string> = {
   "eksik-bilgi": "Lütfen tüm alanları doldur.",
+  kosullar: "Devam etmek için Kullanım Şartları'nı kabul edip KVKK Aydınlatma Metni'ni okuduğunu onaylamalısın.",
   "gecersiz-vkn": "VKN / TCKN 11 haneli rakamlardan oluşmalı.",
   "sifre-uyusmuyor": "Girdiğin şifreler birbiriyle uyuşmuyor.",
   "sifre-kisa": "Şifre en az 8 karakter olmalı.",

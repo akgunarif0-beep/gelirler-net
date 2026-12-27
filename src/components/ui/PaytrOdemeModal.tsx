@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2, Lock, ShieldCheck } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { paytrOdemeBaslat } from "@/app/actions/paytr";
+import { SOZLESME_SURUMU, yasalLink } from "@/lib/yasal-sabitler";
 
 declare global {
   interface Window {
@@ -31,14 +32,17 @@ export function PaytrOdemeModal({
   donem: "aylik" | "yillik";
   onClose: () => void;
 }) {
+  const [onay, setOnay] = useState(false);
+  const [basladi, setBasladi] = useState(false);
   const [token, setToken] = useState("");
   const [test, setTest] = useState(false);
   const [hata, setHata] = useState("");
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
+    if (!basladi) return;
     let iptal = false;
-    paytrOdemeBaslat(plan, donem)
+    paytrOdemeBaslat(plan, donem, SOZLESME_SURUMU)
       .then((s) => {
         if (iptal) return;
         if (s.ok) {
@@ -50,7 +54,7 @@ export function PaytrOdemeModal({
     return () => {
       iptal = true;
     };
-  }, [plan, donem]);
+  }, [plan, donem, basladi]);
 
   // PayTR'nin önerdiği iframeResizer: form yüksekliğine göre iFrame boyunu ayarlar
   useEffect(() => {
@@ -79,7 +83,38 @@ export function PaytrOdemeModal({
             Test modu açık: kartınızdan gerçek çekim yapılmaz. PayTR test kartlarıyla deneyebilirsiniz.
           </p>
         ) : null}
-        {hata ? (
+        {!basladi ? (
+          <div className="flex flex-col gap-3 rounded-lg border border-border p-3.5">
+            <label className="flex items-start gap-2.5 text-[13px] leading-relaxed text-foreground">
+              <input type="checkbox" checked={onay} onChange={(e) => setOnay(e.target.checked)} className="mt-1 shrink-0" />
+              <span>
+                <a href={yasalLink("on-bilgilendirme-formu")} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">
+                  Ön Bilgilendirme Formu
+                </a>{" "}
+                ve{" "}
+                <a href={yasalLink("mesafeli-satis-sozlesmesi")} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">
+                  Mesafeli Satış Sözleşmesi
+                </a>
+                &apos;ni okudum, onaylıyorum.
+              </span>
+            </label>
+            <p className="text-[11.5px] text-muted-text">
+              Ödemeden itibaren 14 gün içinde koşulsuz iade hakkınız vardır —{" "}
+              <a href={yasalLink("iptal-ve-iade")} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">
+                İptal ve İade Koşulları
+              </a>
+              .
+            </p>
+            <button
+              type="button"
+              disabled={!onay}
+              onClick={() => setBasladi(true)}
+              className="flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1B3696] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Lock size={13} /> Onayla ve ödemeye geç
+            </button>
+          </div>
+        ) : hata ? (
           <p className="rounded-lg bg-destructive-bg px-3 py-2.5 text-sm text-destructive-text">{hata}</p>
         ) : !token ? (
           <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-text">

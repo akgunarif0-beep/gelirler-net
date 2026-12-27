@@ -61,7 +61,9 @@ function map(r: Record<string, unknown>): PaytrSiparisi {
   };
 }
 
-export async function siparisOlustur(s: Pick<PaytrSiparisi, "merchantOid" | "email" | "rol" | "plan" | "donem" | "tutar" | "testMode">): Promise<boolean> {
+export async function siparisOlustur(
+  s: Pick<PaytrSiparisi, "merchantOid" | "email" | "rol" | "plan" | "donem" | "tutar" | "testMode"> & { sozlesmeSurumu?: string; onayIp?: string },
+): Promise<boolean> {
   const { error } = await createAdminClient().from("paytr_siparisler").insert({
     merchant_oid: s.merchantOid,
     email: s.email.toLowerCase(),
@@ -70,6 +72,9 @@ export async function siparisOlustur(s: Pick<PaytrSiparisi, "merchantOid" | "ema
     donem: s.donem,
     tutar: s.tutar,
     test_mode: s.testMode,
+    sozlesme_surumu: s.sozlesmeSurumu ?? null,
+    sozlesme_onay_at: s.sozlesmeSurumu ? new Date().toISOString() : null,
+    onay_ip: s.onayIp ?? null,
   });
   if (error) console.error("[paytr] sipariş yazılamadı", error.message);
   return !error;

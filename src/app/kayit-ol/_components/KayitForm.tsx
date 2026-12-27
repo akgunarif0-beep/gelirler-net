@@ -179,6 +179,20 @@ export function KayitForm() {
         />
       </label>
 
+      <label className="flex items-start gap-2.5 text-[12.5px] leading-relaxed text-foreground sm:col-span-2">
+        <input type="checkbox" name="kosullar" required className="mt-0.5 shrink-0" />
+        <span>
+          <a href="/yasal/kullanim-sartlari" target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">
+            Kullanım Şartları
+          </a>
+          &apos;nı okudum ve kabul ediyorum;{" "}
+          <a href="/yasal/kvkk-aydinlatma-metni" target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">
+            KVKK Aydınlatma Metni
+          </a>
+          &apos;ni okudum.
+        </span>
+      </label>
+
       <button
         type="submit"
         className="mt-1 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1B3696] sm:col-span-2"

@@ -13,6 +13,7 @@ import { paytrAyarKaydet, paytrYapilandirmasi, type PaytrAyar } from "@/lib/payt
 import { siparisGetir, siparisGuncelle, siparisOlustur, siparisSonuclandir, sonSiparisler, type PaytrSiparisi } from "@/lib/paytr-store";
 import { odemeyiOnayla } from "@/lib/paytr-onay";
 import { sistemLoguYaz } from "@/lib/sistem-log-store";
+import { SOZLESME_SURUMU } from "@/lib/yasal-metinler";
 
 const siteAdresi = () => (process.env.NEXT_PUBLIC_SITE_URL || "https://gelirler.net").replace(/\/$/, "");
 
@@ -30,6 +31,7 @@ async function istemciIp(): Promise<string> {
 export async function paytrOdemeBaslat(
   planAdi: string,
   donem: "aylik" | "yillik",
+  sozlesmeSurumu: string,
 ): Promise<{ ok: true; token: string; merchantOid: string; testMode: boolean } | { ok: false; hata: string }> {
   const session = await getSession();
   if (!session || session.isKurucu) return { ok: false, hata: "Ödeme için kendi hesabınızla giriş yapmalısınız." };
@@ -39,6 +41,7 @@ export async function paytrOdemeBaslat(
     return { ok: false, hata: "Çevrimiçi ödeme şu an kullanılamıyor. Lütfen destek@gelirler.net ile iletişime geçin." };
   }
   if (donem !== "aylik" && donem !== "yillik") return { ok: false, hata: "Geçersiz ödeme dönemi." };
+  if (sozlesmeSurumu !== SOZLESME_SURUMU) return { ok: false, hata: "Ödemeye geçmek için Ön Bilgilendirme Formu ve Mesafeli Satış Sözleşmesi'ni onaylayın (sayfayı yenileyip tekrar deneyin)." };
 
   const planlar = await readPlanPricing();
   const plan = planlar.find((p) => p.plan === planAdi && !p.custom);
@@ -49,7 +52,8 @@ export async function paytrOdemeBaslat(
   if (!kayit) return { ok: false, hata: "Hesap kaydınız bulunamadı." };
 
   const merchantOid = merchantOidUret();
-  const kaydedildi = await siparisOlustur({ merchantOid, email: kayit.email, rol: kayit.rol, plan: plan.plan, donem, tutar, testMode: y.testMode });
+  const ip = await istemciIp();
+  const kaydedildi = await siparisOlustur({ merchantOid, email: kayit.email, rol: kayit.rol, plan: plan.plan, donem, tutar, testMode: y.testMode, sozlesmeSurumu, onayIp: ip });
   if (!kaydedildi) return { ok: false, hata: "Sipariş oluşturulamadı, tekrar deneyin." };
 
   const sonucUrl = `${siteAdresi()}/lisans-satin-al/sonuc?oid=${merchantOid}`;
@@ -57,7 +61,7 @@ export async function paytrOdemeBaslat(
     merchantOid,
     email: kayit.email,
     tutar,
-    userIp: await istemciIp(),
+    userIp: ip,
     userName: kayit.adSoyadUnvan,
     userAddress: kayit.vergiDairesi ? `${kayit.vergiDairesi} V.D.` : "Turkiye",
     userPhone: kayit.telefon ? `0${kayit.telefon}` : "",

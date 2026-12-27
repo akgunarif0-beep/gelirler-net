@@ -33,10 +33,12 @@ const NAV_COLUMNS: { title: string; links: { label: string; href: string }[] }[]
   {
     title: "Yasal",
     links: [
-      { label: "Gizlilik Politikası", href: "#" },
-      { label: "Kullanım Şartları", href: "#" },
-      { label: "KVKK", href: "#" },
-      { label: "Çerez Politikası", href: "#" },
+      { label: "Mesafeli Satış Sözleşmesi", href: "/yasal/mesafeli-satis-sozlesmesi" },
+      { label: "İptal ve İade", href: "/yasal/iptal-ve-iade" },
+      { label: "Gizlilik Politikası", href: "/yasal/gizlilik-politikasi" },
+      { label: "KVKK Aydınlatma", href: "/yasal/kvkk-aydinlatma-metni" },
+      { label: "Kullanım Şartları", href: "/yasal/kullanim-sartlari" },
+      { label: "Çerez Politikası", href: "/yasal/cerez-politikasi" },
     ],
   },
 ];

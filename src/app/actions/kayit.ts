@@ -105,6 +105,9 @@ export async function registerStart(formData: FormData) {
   if (!adSoyadUnvan || !vknTckn || !vergiDairesi || !email || !telefonGirilen || !sifre) {
     redirect("/kayit-ol?error=eksik-bilgi");
   }
+  if (formData.get("kosullar") !== "on") {
+    redirect("/kayit-ol?error=kosullar");
+  }
   if (!/^\d{11}$/.test(vknTckn)) {
     redirect("/kayit-ol?error=gecersiz-vkn");
   }
