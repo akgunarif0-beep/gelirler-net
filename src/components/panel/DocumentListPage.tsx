@@ -1,6 +1,6 @@
 "use client";
 
-import { useKaliciSayi } from "@/lib/kalici-tercih";
+import { useKaliciDeger, useKaliciSayi } from "@/lib/kalici-tercih";
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -63,6 +63,29 @@ function parseSortable(value: string): number | string {
   const num = Number(value.replace(/\./g, "").replace(",", "."));
   if (!Number.isNaN(num) && value.trim() !== "" && /^[\d.,₺\s]+$/.test(value)) return num;
   return value.toLowerCase();
+}
+
+type ListeDurumu = {
+  q: string;
+  filtreler: Record<string, string>;
+  tarihBas: string;
+  tarihBit: string;
+  siralama: { key: string; dir: "asc" | "desc" } | null;
+  sayfa: number;
+};
+const BOS_LISTE_DURUMU: ListeDurumu = { q: "", filtreler: {}, tarihBas: "", tarihBit: "", siralama: null, sayfa: 1 };
+/** Kayıtlı liste durumunu doğrular; eksik/bozuk alanlar varsayılana döner. */
+function listeDurumuDuzelt(ham: unknown): ListeDurumu | null {
+  if (!ham || typeof ham !== "object") return null;
+  const h = ham as Record<string, unknown>;
+  const metin = (v: unknown) => (typeof v === "string" ? v : "");
+  const filtreler: Record<string, string> = {};
+  if (h.filtreler && typeof h.filtreler === "object")
+    for (const [k, v] of Object.entries(h.filtreler as Record<string, unknown>)) if (typeof v === "string" && v) filtreler[k] = v;
+  const s = h.siralama as { key?: unknown; dir?: unknown } | null;
+  const siralama = s && typeof s.key === "string" && (s.dir === "asc" || s.dir === "desc") ? { key: s.key, dir: s.dir as "asc" | "desc" } : null;
+  const sayfa = Number.isInteger(h.sayfa) && (h.sayfa as number) > 0 ? (h.sayfa as number) : 1;
+  return { q: metin(h.q), filtreler, tarihBas: metin(h.tarihBas), tarihBit: metin(h.tarihBit), siralama, sayfa };
 }
 
 /** Bu uzunluğu aşan hücre metni tek satırda kısaltılır; tamamı üzerine gelince görünür. */
@@ -155,14 +178,22 @@ export function DocumentListPage({
     setOdemeMenu(null);
   };
 
-  const [query, setQuery] = useState("");
-  const [filterValues, setFilterValues] = useState<Record<string, string>>({});
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  // Arama, filtreler, tarih aralığı, sıralama ve sayfa her liste için ayrı hatırlanır: bir kaydın durumunu
+  // değiştirmek, sayfayı yenilemek ya da başka sayfaya gidip dönmek filtreyi sıfırlamaz; kullanıcı kendisi
+  // değiştirene ya da "Filtreleri Temizle" diyene kadar kalır (bkz. lib/kalici-tercih.ts).
+  const [listeDurumu, setListeDurumu] = useKaliciDeger<ListeDurumu>(`liste-durumu:${config.key}`, BOS_LISTE_DURUMU, listeDurumuDuzelt);
+  const { q: query, filtreler: filterValues, tarihBas: dateFrom, tarihBit: dateTo, siralama: sort, sayfa: page } = listeDurumu;
+  const setQuery = (q: string) => setListeDurumu((d) => ({ ...d, q }));
+  const setFilterValues = (g: Record<string, string> | ((onceki: Record<string, string>) => Record<string, string>)) =>
+    setListeDurumu((d) => ({ ...d, filtreler: typeof g === "function" ? g(d.filtreler) : g }));
+  const setDateFrom = (tarihBas: string) => setListeDurumu((d) => ({ ...d, tarihBas }));
+  const setDateTo = (tarihBit: string) => setListeDurumu((d) => ({ ...d, tarihBit }));
+  const setSort = (g: ListeDurumu["siralama"] | ((onceki: ListeDurumu["siralama"]) => ListeDurumu["siralama"])) =>
+    setListeDurumu((d) => ({ ...d, siralama: typeof g === "function" ? g(d.siralama) : g }));
+  const setPage = (g: number | ((onceki: number) => number)) =>
+    setListeDurumu((d) => ({ ...d, sayfa: typeof g === "function" ? g(d.sayfa) : g }));
   const [openPopover, setOpenPopover] = useState<string | null>(null);
-  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
-  const [page, setPage] = useState(1);
   // Satır sayısı her liste için ayrı hatırlanır (bkz. lib/kalici-tercih.ts)
   const [pageSize, setPageSize] = useKaliciSayi(`sayfa-boyutu:${config.key}`, 5, PAGE_SIZE_OPTIONS);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -337,11 +368,7 @@ export function DocumentListPage({
   };
 
   const clearFilters = () => {
-    setFilterValues({});
-    setDateFrom("");
-    setDateTo("");
-    setQuery("");
-    setPage(1);
+    setListeDurumu((d) => ({ ...BOS_LISTE_DURUMU, siralama: d.siralama }));
   };
 
   const countLabel = config.countBadgeLabel
