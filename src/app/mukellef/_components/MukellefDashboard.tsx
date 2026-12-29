@@ -522,14 +522,29 @@ function BorcAlacakKarti({ pano }: { pano: PanoVerisi | null }) {
   const borc = pano?.toplamYukumluluk ?? 0;
   const max = Math.max(alacak, borc, 1);
   const net = alacak - borc;
+  // Her toplamın hangi kayıtlardan geldiği kartın altında gösterilir; çubuklar en büyük kaleme gider.
+  const borcKalemleri = [
+    { ad: "Banka borçları (kalan taksitler)", deger: pano?.bankaBorcu ?? 0, href: "/mukellef/nakit/banka-borclari", not: pano?.gecikenTaksit ? `${pano.gecikenTaksit} taksit vadesi geçti` : "" },
+    { ad: "Ödenecek alış faturaları", deger: pano?.odenecekFatura ?? 0, href: "/mukellef/giderler/alis-faturalari", not: "" },
+    { ad: "Ödenmemiş giderler", deger: pano?.odenecekGider ?? 0, href: "/mukellef/giderler/gider-listesi", not: "" },
+    { ad: "Carilere borç (açılış bakiyesi)", deger: pano?.cariBorc ?? 0, href: "/mukellef/musteri-tedarikci/cari-listesi", not: "" },
+    { ad: "Verilen çek / senet", deger: pano?.verilenCekSenet ?? 0, href: "/mukellef/cek-senet/cekler", not: "" },
+  ].filter((k) => k.deger > 0);
+  const alacakKalemleri = [
+    { ad: "Tahsil edilecek satış faturaları", deger: pano?.tahsilEdilecekFatura ?? 0, href: "/mukellef/gelirler/satis-faturalari", not: "" },
+    { ad: "Carilerden alacak (açılış bakiyesi)", deger: pano?.cariAlacak ?? 0, href: "/mukellef/musteri-tedarikci/cari-listesi", not: "" },
+    { ad: "Portföydeki çekler", deger: pano?.portfoyCek ?? 0, href: "/mukellef/cek-senet/cekler", not: "" },
+    { ad: "Portföydeki senetler", deger: pano?.portfoySenet ?? 0, href: "/mukellef/cek-senet/senetler", not: "" },
+  ].filter((k) => k.deger > 0);
+  const enBuyuk = (l: typeof borcKalemleri, yedek: string) => (l.length ? l.reduce((a, b) => (b.deger > a.deger ? b : a)).href : yedek);
   return (
     <div className="rounded-[14px] border border-border bg-card p-5">
       <span className="mb-4 block text-sm font-bold text-foreground">Borçlar ve Alacaklar</span>
       <div className="mb-4 flex h-[130px] items-end gap-9 px-5">
         {(
           [
-            ["Borçlarım", borc, "#DC2626", "#FEE2E2", "/mukellef/giderler/alis-faturalari"],
-            ["Alacaklarım", alacak, "#059669", "#D1FAE5", "/mukellef/gelirler/satis-faturalari"],
+            ["Borçlarım", borc, "#DC2626", "#FEE2E2", enBuyuk(borcKalemleri, "/mukellef/nakit/banka-borclari")],
+            ["Alacaklarım", alacak, "#059669", "#D1FAE5", enBuyuk(alacakKalemleri, "/mukellef/gelirler/satis-faturalari")],
           ] as const
         ).map(([ad, deger, renk, bos, href]) => (
           <Link key={ad} href={href} className="group flex h-full flex-col items-center justify-end gap-1.5">
@@ -542,6 +557,32 @@ function BorcAlacakKarti({ pano }: { pano: PanoVerisi | null }) {
           </Link>
         ))}
       </div>
+      {borcKalemleri.length || alacakKalemleri.length ? (
+        <div className="mb-3 flex flex-col gap-2.5 text-[11.5px]">
+          {(
+            [
+              ["Borç kaynakları", borcKalemleri, "bg-[#DC2626]"],
+              ["Alacak kaynakları", alacakKalemleri, "bg-[#059669]"],
+            ] as const
+          ).map(([baslik, kalemler, nokta]) =>
+            kalemler.length ? (
+              <div key={baslik}>
+                <div className="mb-1 font-semibold uppercase tracking-wide text-[10px] text-muted-text">{baslik}</div>
+                {kalemler.map((k) => (
+                  <Link key={k.ad} href={k.href} className="group flex items-center justify-between gap-2 rounded-md px-1.5 py-1 hover:bg-muted-bg">
+                    <span className="flex min-w-0 items-center gap-1.5 text-foreground/80 group-hover:text-primary">
+                      <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", nokta)} />
+                      <span className="truncate">{k.ad}</span>
+                      {k.not ? <span className="shrink-0 rounded bg-warning-bg-strong px-1.5 py-px text-[10px] font-semibold text-warning-text">{k.not}</span> : null}
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums text-foreground">{tlBicim(k.deger, 0)}</span>
+                  </Link>
+                ))}
+              </div>
+            ) : null,
+          )}
+        </div>
+      ) : null}
       <div className={cn("flex items-center justify-between rounded-[10px] px-4 py-3.5", net < 0 ? "bg-destructive-bg" : "bg-success-bg")}>
         <span className="text-[13px] font-semibold text-foreground/80">Net Bakiye</span>
         <span className={cn("text-base font-bold tabular-nums", net < 0 ? "text-destructive-text" : "text-success-text")}>{tlBicim(net)}</span>
