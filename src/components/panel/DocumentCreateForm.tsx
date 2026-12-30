@@ -693,6 +693,7 @@ export function DocumentCreateForm({
       row.odemeDurumu = odemeEtiketi(kod, odemeYon);
     }
     row.__kdvDagilimi = JSON.stringify(kdvDagilimi);
+    row.__not = notlar.trim(); // listede cari adının altında görünen not (bkz. BelgeNotHucresi)
     const kayit: FormKaydi = { fields, partyType, partySelection, items, autoCalc, grupKodu, ozelKod, kategori, notlar, odeme };
     row.__form = JSON.stringify(kayit);
     if (mevcut) row.__guncelleme = new Date().toISOString();

@@ -32,6 +32,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Badge, StatusBadge } from "@/components/ui/Badge";
 import { tutarCoz, type OdemeSecimi } from "./OdemeDurumuSecici";
 import { OdemeHizliMenu } from "./OdemeHizliMenu";
+import { BelgeNotHucresi, bagliFirmaCoz, belgeNotu } from "./BelgeNotHucresi";
 import { SON_ODEME_HESABI_KEY, odemeHesabiniGeriAl, odemeyiHesabaYansit } from "@/lib/odeme-hesap";
 import { STOK_YONU, belgeStokunuGuncelle } from "./belge-stok";
 import { GECIKMIS, odemeDurumu, odemeEtiketi, odemeFiltreSecenekleri, odemeTonu, odemeYonu } from "@/lib/odeme-durumu";
@@ -87,6 +88,8 @@ function listeDurumuDuzelt(ham: unknown): ListeDurumu | null {
   const sayfa = Number.isInteger(h.sayfa) && (h.sayfa as number) > 0 ? (h.sayfa as number) : 1;
   return { q: metin(h.q), filtreler, tarihBas: metin(h.tarihBas), tarihBit: metin(h.tarihBit), siralama, sayfa };
 }
+
+const BOS_SATIRLAR: Record<string, string>[] = [];
 
 /** Bu uzunluğu aşan hücre metni tek satırda kısaltılır; tamamı üzerine gelince görünür. */
 const UZUN_METIN = 34;
@@ -178,6 +181,30 @@ export function DocumentListPage({
     setOdemeMenu(null);
   };
 
+  // Cari adının altındaki not satırı: belgenin notu, yoksa carinin bağlı olduğu firma/SMMM (cari kartının notlarından).
+  const cariKolonu = config.listColumns.find((c) => c.key === "musteri" || c.key === "musteriTedarikci")?.key;
+  const cariListesi = store?.getExtraRows("musteri-tedarikci/cari-listesi", BOS_SATIRLAR);
+  const bagliFirma = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const c of cariListesi ?? []) {
+      const f = bagliFirmaCoz(c.Notlar);
+      if (f && c["Cari Ünvan"]) m.set(c["Cari Ünvan"], f);
+    }
+    return m;
+  }, [cariListesi]);
+  const notKaydet = (satir: Record<string, string>, not: string) => {
+    if (!store) return;
+    let form = satir.__form;
+    if (form) {
+      try {
+        form = JSON.stringify({ ...JSON.parse(form), notlar: not });
+      } catch {
+        /* form okunamazsa yalnızca kısa not güncellenir */
+      }
+    }
+    store.updateDocumentRow(config.key, satir.__rowId, { __not: not, ...(form ? { __form: form } : {}) });
+  };
+
   // Arama, filtreler, tarih aralığı, sıralama ve sayfa her liste için ayrı hatırlanır: bir kaydın durumunu
   // değiştirmek, sayfayı yenilemek ya da başka sayfaya gidip dönmek filtreyi sıfırlamaz; kullanıcı kendisi
   // değiştirene ya da "Filtreleri Temizle" diyene kadar kalır (bkz. lib/kalici-tercih.ts).
@@ -227,8 +254,12 @@ export function DocumentListPage({
   const filtered = useMemo(() => {
     let result = rows;
     if (query.trim()) {
-      const q = query.trim().toLowerCase();
-      result = result.filter((r) => (r[config.searchKey] ?? "").toLowerCase().includes(q));
+      const q = query.trim().toLocaleLowerCase("tr-TR");
+      // Fatura no'nun yanında cari adı ve not da aranır (ör. SMMM adına göre bulmak için)
+      result = result.filter((r) =>
+        [r[config.searchKey], cariKolonu ? r[cariKolonu] : "", belgeNotu(r), cariKolonu ? bagliFirma.get(r[cariKolonu] ?? "") : ""]
+          .some((v) => (v ?? "").toLocaleLowerCase("tr-TR").includes(q)),
+      );
     }
     for (const f of selectFilters) {
       const val = filterValues[f.key];
@@ -246,7 +277,7 @@ export function DocumentListPage({
       });
     }
     return result;
-  }, [rows, query, filterValues, dateFrom, dateTo, config, selectFilters, dateFilter]);
+  }, [rows, query, filterValues, dateFrom, dateTo, config, selectFilters, dateFilter, cariKolonu, bagliFirma]);
 
   const sorted = useMemo(() => {
     if (!sort) return filtered;
@@ -483,7 +514,7 @@ export function DocumentListPage({
                 setQuery(e.target.value);
                 setPage(1);
               }}
-              placeholder={config.searchPlaceholder}
+              placeholder={cariKolonu ? "Fatura no, cari veya not" : config.searchPlaceholder}
               className="w-full rounded-lg border border-border bg-background py-2 pl-8 pr-3 text-sm outline-none focus:border-primary"
             />
           </div>
@@ -776,6 +807,18 @@ export function DocumentListPage({
                               <span className="text-[10px] text-muted-text">kalan {tlKisa(d.kalan)}</span>
                             ) : null}
                           </button>
+                        </td>
+                      );
+                    }
+                    if (col.key === cariKolonu && store) {
+                      return (
+                        <td key={col.key} className="whitespace-nowrap px-4 py-2 text-foreground">
+                          <BelgeNotHucresi
+                            ad={value}
+                            not={belgeNotu(row)}
+                            yedek={bagliFirma.get(value) ?? ""}
+                            onKaydet={(n) => notKaydet(row, n)}
+                          />
                         </td>
                       );
                     }
