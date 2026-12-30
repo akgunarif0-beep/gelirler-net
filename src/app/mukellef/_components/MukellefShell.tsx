@@ -38,7 +38,7 @@ export function MukellefShell({
   };
 
   return (
-    <div className="relative flex h-dvh w-full overflow-hidden bg-background">
+    <div className="relative flex h-dvh w-full overflow-hidden supports-[overflow:clip]:overflow-clip bg-background">
       {/* Masaüstü menü */}
       <div
         className="hidden shrink-0 overflow-hidden transition-[width] duration-200 ease-out lg:block"
@@ -78,7 +78,7 @@ export function MukellefShell({
           collapsed={collapsed}
           onToggleCollapsed={menuyuDegistir}
         />
-        <main className="flex-1 overflow-y-auto px-3 py-4 sm:px-5 sm:py-5 lg:px-7 lg:py-6">{children}</main>
+        <main className="relative flex-1 overflow-y-auto px-3 py-4 sm:px-5 sm:py-5 lg:px-7 lg:py-6">{children}</main>
         <HatirlaticiPopup />
         <KurOtomatikGuncelleme />
       </div>
