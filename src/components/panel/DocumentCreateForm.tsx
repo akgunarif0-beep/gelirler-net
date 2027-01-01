@@ -48,6 +48,8 @@ import { KATEGORILI_FATURA_MODULLERI } from "@/app/mukellef/_components/stok/Kat
 import { KategoriSecici } from "./KategoriSecici";
 import { STOK_YONU, belgeStokunuGuncelle } from "./belge-stok";
 import { OdemeDurumuSecici, tutarCoz, useOdemeHesaplari, type OdemeSecimi } from "./OdemeDurumuSecici";
+import { CariSecici, type CariSecenek } from "./CariSecici";
+import { bagliFirmaCoz } from "./BelgeNotHucresi";
 import { SON_ODEME_HESABI_KEY, odemeKayitlariniYansit } from "@/lib/odeme-hesap";
 import { bugunIso, odemeEtiketi, odemeKayitlari, odemeYonu, type OdemeKaydi, type OdemeKodu } from "@/lib/odeme-durumu";
 import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
@@ -189,7 +191,6 @@ const KORUNAN_ALANLAR = ["durum", "ettn", "iptalItiraz", "muhasebelesmeDurumu", 
 
 const YENI_OZEL_VERGI = "__yeni__";
 const BOS_SATIRLAR: Record<string, string>[] = [];
-const YENI_CARI = "__yeni_cari__";
 
 function makeEmptyItem(id?: string): LineItem {
   return {
@@ -312,7 +313,7 @@ export function DocumentCreateForm({
   // Alıcı/Satıcı seçimi artık örnek bir isim listesi değil, gerçek Cari
   // Listesi'nden (Tanımlar > Cari ile aynı kaynak) besleniyor — Cari
   // ekranında GİB'den sorgulanıp kaydedilen bir mükellef, buradan da
-  // doğrudan seçilebilir. Sonundaki "+ Yeni ... ekle" seçeneği, bu ekrandan
+  // doğrudan seçilebilir. Aranabilir seçimin en üstündeki (ve yanındaki) "Yeni ... ekle", bu ekrandan
   // hiç ayrılmadan TCKN/VKN ile GİB sorgusu yapıp yeni bir cari kartı
   // oluşturmayı sağlar (bkz. Özel Vergi hızlı ekleme ile aynı desen).
   const cariSeed = useMemo(() => buildSeedCariRows(), []);
@@ -325,6 +326,18 @@ export function DocumentCreateForm({
       .filter((n): n is string => Boolean(n));
     return Array.from(new Set(isimler));
   }, [cariRows, isBuying]);
+
+  // Aranabilir seçim için: ad + bağlı SMMM/VKN + aramada telefon/e-posta. En son eklenenler listenin başında.
+  const cariSecenekleri = useMemo<CariSecenek[]>(() => {
+    const kart = new Map(cariRows.map((r) => [r["Cari Ünvan"], r]));
+    const dolu = (v?: string) => (v && v !== "—" ? v : "");
+    return partyOptions.map((ad) => {
+      const r = kart.get(ad) ?? {};
+      const vkn = dolu(r["Vergi/TC Kimlik No"]);
+      const alt = [bagliFirmaCoz(r.Notlar), vkn ? `VKN/TCKN ${vkn}` : ""].filter(Boolean).join(" · ");
+      return { ad, alt, arama: [vkn, dolu(r.Telefon), dolu(r.GSM), dolu(r["E-posta"]), dolu(r["Cari Kodu"])].join(" ") };
+    });
+  }, [cariRows, partyOptions]);
 
   const tumCariAdlari = useMemo(
     () => Array.from(new Set(cariRows.map((r) => r["Cari Ünvan"]).filter((n): n is string => Boolean(n)))),
@@ -956,25 +969,14 @@ export function DocumentCreateForm({
               </label>
             ))}
           </div>
-          <select
+          <CariSecici
+            secenekler={cariSecenekleri}
             value={partySelection}
-            onChange={(e) => {
-              if (e.target.value === YENI_CARI) {
-                openCariQuickAdd();
-                return;
-              }
-              setPartySelection(e.target.value);
-            }}
-            className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-primary"
-          >
-            <option value="">{form.party.selectPlaceholder}</option>
-            {partyOptions.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-            <option value={YENI_CARI}>+ Yeni {form.party.fieldLabel.toLowerCase()} ekle (TCKN/VKN ile GİB&apos;den sorgula)...</option>
-          </select>
+            onChange={setPartySelection}
+            onYeni={openCariQuickAdd}
+            placeholder={form.party.selectPlaceholder}
+            yeniEtiketi={`Yeni ${form.party.fieldLabel.toLocaleLowerCase("tr-TR")} ekle`}
+          />
           <p className="mt-1.5 text-[11px] text-muted-text">
             Liste, Müşteri/Tedarikçi &gt; Cari Listesi ile aynı kayıtları gösterir.
           </p>

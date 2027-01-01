@@ -25,7 +25,7 @@ export const GECIKMIS = "Gecikmiş";
 
 /** Tamamı ödenmemiş belgeler (bekleyen + kısmi, gecikmişler dahil) — takip listesi filtresi. */
 export function acikEtiketi(yon: OdemeYonu): string {
-  return yon === "tahsilat" ? "Tahsil Edilmeyenler (Bekleyen + Kısmi)" : "Ödenmeyenler (Bekleyen + Kısmi)";
+  return yon === "tahsilat" ? "Tahsil Edilmeyenler" : "Ödenmeyenler";
 }
 
 /** Filtre seçenekleri (liste ekranı). */
@@ -33,14 +33,25 @@ export function odemeFiltreSecenekleri(yon: OdemeYonu): string[] {
   return [acikEtiketi(yon), odemeEtiketi("bekliyor", yon), odemeEtiketi("kismi", yon), GECIKMIS, odemeEtiketi("tam", yon)];
 }
 
+/** Filtre menüsünde seçeneğin altında görünen kısa açıklama ve renk. */
+export function odemeFiltreAciklamasi(secim: string, yon: OdemeYonu): { aciklama: string; renk: string } {
+  if (secim === acikEtiketi(yon)) return { aciklama: "Bekleyen + kısmi, gecikenler dahil", renk: "#1E40AF" };
+  if (secim === odemeEtiketi("bekliyor", yon)) return { aciklama: "Hiç ödeme alınmamış", renk: "#D97706" };
+  if (secim === odemeEtiketi("kismi", yon)) return { aciklama: "Bir kısmı ödendi, kalan var", renk: "#2563EB" };
+  if (secim === GECIKMIS) return { aciklama: "Vadesi geçmiş, kalan var", renk: "#DC2626" };
+  return { aciklama: "Tamamı ödendi", renk: "#059669" };
+}
+
 /** Ödeme durumu filtresi: "açık" ve "kısmi" seçenekleri gecikmiş olanları da kapsar. */
 export function odemeFiltresineUyar(r: Record<string, string>, yon: OdemeYonu, secim: string): boolean {
   const d = odemeDurumu(r, yon);
-  if (secim === acikEtiketi(yon)) return d.kod !== "tam";
+  // Eski sürümdeki uzun etiket ("Tahsil Edilmeyenler (Bekleyen + Kısmi)") de açık filtre sayılır.
+  if (secim === acikEtiketi(yon) || secim.startsWith(acikEtiketi(yon))) return d.kod !== "tam";
   if (secim === odemeEtiketi("kismi", yon)) return d.kod === "kismi";
   if (secim === odemeEtiketi("bekliyor", yon)) return d.kod === "bekliyor" && !d.gecikmis;
   if (secim === GECIKMIS) return d.gecikmis;
-  return d.kod === "tam";
+  if (secim === odemeEtiketi("tam", yon)) return d.kod === "tam";
+  return true;
 }
 
 /** Bir belgeye yapılan tek bir tahsilat / ödeme (taksit). Tutar belge para biriminde. */

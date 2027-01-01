@@ -34,7 +34,7 @@ import { OdemeHizliMenu } from "./OdemeHizliMenu";
 import { BelgeNotHucresi, bagliFirmaCoz, belgeNotu } from "./BelgeNotHucresi";
 import { SON_ODEME_HESABI_KEY, odemeHesabiniGeriAl, odemeKayitlariniYansit } from "@/lib/odeme-hesap";
 import { STOK_YONU, belgeStokunuGuncelle } from "./belge-stok";
-import { GECIKMIS, acikEtiketi, odemeDurumu, odemeEtiketi, odemeFiltresineUyar, odemeFiltreSecenekleri, odemeKayitlari, odemeTonu, odemeYonu, type OdemeKaydi, type OdemeKodu } from "@/lib/odeme-durumu";
+import { GECIKMIS, acikEtiketi, odemeDurumu, odemeEtiketi, odemeFiltreAciklamasi, odemeFiltresineUyar, odemeFiltreSecenekleri, odemeKayitlari, odemeTonu, odemeYonu, type OdemeKaydi, type OdemeKodu } from "@/lib/odeme-durumu";
 import { downloadCsv, cn } from "@/lib/utils";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { buildDocRows, type DocumentModuleConfig } from "@/lib/document-modules";
@@ -153,6 +153,13 @@ export function DocumentListPage({
       }
     }
     return { bekleyen, bekleyenAdet, geciken, gecikenAdet, kismiKalan, kismiOdenen, kismiAdet };
+  }, [hamRows, odemeYon]);
+  // Tahsilat durumu filtresindeki her seçeneğin kaç belgeyi kapsadığı (menüde sağda gösterilir)
+  const odemeFiltreSayilari = useMemo(() => {
+    const m: Record<string, number> = {};
+    if (!odemeYon) return m;
+    for (const o of odemeFiltreSecenekleri(odemeYon)) m[o] = hamRows.filter((r) => odemeFiltresineUyar(r, odemeYon, o)).length;
+    return m;
   }, [hamRows, odemeYon]);
   const [odemeMenu, setOdemeMenu] = useState<{ satir: Record<string, string>; hedef: HTMLElement } | null>(null);
   const odemeMenuKapat = useCallback(() => setOdemeMenu(null), []);
@@ -486,7 +493,7 @@ export function DocumentListPage({
             title="Tamamı ödenmemiş belgeleri (bekleyen + kısmi) listele"
             className={cn(
               "rounded-lg border bg-card px-3 py-1.5 text-left hover:border-primary",
-              filterValues.odemeDurumu === acikEtiketi(odemeYon) ? "border-primary ring-2 ring-primary/15" : "border-border",
+              filterValues.odemeDurumu?.startsWith(acikEtiketi(odemeYon)) ? "border-primary ring-2 ring-primary/15" : "border-border",
             )}
           >
             <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-text">
@@ -571,11 +578,26 @@ export function DocumentListPage({
                 )}
               >
                 <Filter size={12} />
-                {filterValues[f.key] || f.label}
+                {f.key === "odemeDurumu" && odemeYon && filterValues[f.key]?.startsWith(acikEtiketi(odemeYon))
+                  ? acikEtiketi(odemeYon)
+                  : filterValues[f.key] || f.label}
               </button>
               {openPopover === f.key ? (
                 <>
                   <div className="fixed inset-0 z-[95]" onClick={() => setOpenPopover(null)} />
+                  {f.key === "odemeDurumu" && odemeYon ? (
+                    <OdemeFiltreMenusu
+                      secenekler={f.options ?? []}
+                      secili={filterValues[f.key] ?? ""}
+                      sayilar={odemeFiltreSayilari}
+                      aciklama={(o) => odemeFiltreAciklamasi(o, odemeYon)}
+                      onSec={(opt) => {
+                        setFilterValues((prev) => ({ ...prev, [f.key]: opt }));
+                        setOpenPopover(null);
+                        setPage(1);
+                      }}
+                    />
+                  ) : (
                   <div className="absolute left-0 top-[calc(100%+6px)] z-[96] w-[220px] rounded-xl border border-border bg-card p-2 shadow-[0_18px_40px_-18px_rgba(15,23,42,0.35)]">
                     <button
                       type="button"
@@ -606,6 +628,7 @@ export function DocumentListPage({
                       </button>
                     ))}
                   </div>
+                  )}
                 </>
               ) : null}
             </div>
@@ -1063,6 +1086,57 @@ export function DocumentListPage({
           </div>
         </Modal>
       ) : null}
+    </div>
+  );
+}
+
+/** Tahsilat/ödeme durumu filtresi: her seçenekte renkli nokta, kısa açıklama ve belge sayısı. */
+function OdemeFiltreMenusu({
+  secenekler,
+  secili,
+  sayilar,
+  aciklama,
+  onSec,
+}: {
+  secenekler: string[];
+  secili: string;
+  sayilar: Record<string, number>;
+  aciklama: (o: string) => { aciklama: string; renk: string };
+  onSec: (o: string) => void;
+}) {
+  const satir = (o: string, i: number) => {
+    const a = aciklama(o);
+    const aktif = secili === o || (i === 0 && secili.startsWith(o) && secili !== "");
+    return (
+      <button
+        key={o}
+        type="button"
+        onClick={() => onSec(o)}
+        className={cn("flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors", aktif ? "bg-[#EFF6FF]" : "hover:bg-muted-bg")}
+      >
+        <span className="mt-1 h-2 w-2 shrink-0 rounded-full" style={{ background: a.renk }} />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className={cn("whitespace-nowrap text-xs font-semibold", aktif ? "text-primary" : "text-foreground")}>{o}</span>
+          <span className="whitespace-nowrap text-[10.5px] text-muted-text">{a.aciklama}</span>
+        </span>
+        <span className={cn("mt-0.5 shrink-0 rounded-full px-1.5 py-px text-[10.5px] font-semibold tabular-nums", aktif ? "bg-primary text-white" : "bg-muted-bg text-muted-text")}>
+          {sayilar[o] ?? 0}
+        </span>
+      </button>
+    );
+  };
+  return (
+    <div className="absolute left-0 top-[calc(100%+6px)] z-[96] w-[270px] rounded-xl border border-border bg-card p-1.5 shadow-[0_18px_40px_-18px_rgba(15,23,42,0.35)]">
+      <button
+        type="button"
+        onClick={() => onSec("")}
+        className={cn("w-full rounded-lg px-2.5 py-1.5 text-left text-xs font-medium hover:bg-muted-bg", secili ? "text-muted-text" : "bg-[#EFF6FF] text-primary")}
+      >
+        Tümü
+      </button>
+      {secenekler.length ? satir(secenekler[0], 0) : null}
+      <div className="mx-2.5 my-1 border-t border-border" />
+      {secenekler.slice(1).map((o, i) => satir(o, i + 1))}
     </div>
   );
 }
