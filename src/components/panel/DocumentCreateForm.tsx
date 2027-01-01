@@ -48,8 +48,8 @@ import { KATEGORILI_FATURA_MODULLERI } from "@/app/mukellef/_components/stok/Kat
 import { KategoriSecici } from "./KategoriSecici";
 import { STOK_YONU, belgeStokunuGuncelle } from "./belge-stok";
 import { OdemeDurumuSecici, tutarCoz, useOdemeHesaplari, type OdemeSecimi } from "./OdemeDurumuSecici";
-import { SON_ODEME_HESABI_KEY, odemeyiHesabaYansit } from "@/lib/odeme-hesap";
-import { bugunIso, odemeEtiketi, odemeYonu } from "@/lib/odeme-durumu";
+import { SON_ODEME_HESABI_KEY, odemeKayitlariniYansit } from "@/lib/odeme-hesap";
+import { bugunIso, odemeEtiketi, odemeKayitlari, odemeYonu, type OdemeKaydi, type OdemeKodu } from "@/lib/odeme-durumu";
 import { YatayKaydirma } from "@/components/ui/YatayKaydirma";
 
 /** Formun "Diğer Bilgiler" sekmesindeki cari seçim alanları — seçenekler kullanıcının carilerinden gelir. */
@@ -506,23 +506,35 @@ export function DocumentCreateForm({
     if (!store) return;
     if (odemeYon) {
       // Tahsilat/ödeme seçilen kasa-banka hesabına yansır; düzenlemede eski yansıma geri alınır.
+      // Listeden girilmiş kısmi tahsilatlar (taksitler) korunur: formdaki toplam artırılırsa fark yeni bir
+      // tahsilat olarak eklenir, "tamamı" seçilirse kalan tutar son tahsilat olur.
       const hesapId = odeme.hesapId ?? odemeHesapVarsayilan;
       const kod = row.__odeme === "tam" || row.__odeme === "kismi" ? row.__odeme : "bekliyor";
+      const toplam = Number(row.__toplam) || 0;
+      const hedef = kod === "tam" ? toplam : kod === "kismi" ? Number(row.__odenen) || 0 : 0;
+      const tarih = (row.__odemeTarihi || bugunIso()).slice(0, 10);
+      const onceki = mevcut ? odemeKayitlari(mevcut) : [];
+      const oncekiToplam = onceki.reduce((t, k) => t + k.tutar, 0);
+      const yuv = (n: number) => Math.round(n * 100) / 100;
+      let kayitlar: OdemeKaydi[];
+      if (hedef <= 0) kayitlar = [];
+      else if (onceki.length && Math.abs(hedef - oncekiToplam) < 0.005) kayitlar = onceki;
+      else if (onceki.length && hedef > oncekiToplam) kayitlar = [...onceki, { id: `k${Date.now().toString(36)}`, tarih, tutar: yuv(hedef - oncekiToplam), hesapId }];
+      else kayitlar = [{ id: `k${Date.now().toString(36)}`, tarih, tutar: yuv(hedef), hesapId }];
       Object.assign(
         row,
-        odemeyiHesabaYansit(store, {
+        odemeKayitlariniYansit(store, {
           belgeId: row.__rowId,
           yon: odemeYon,
-          kod,
-          odenenBelge: Number(row.__odenen) || 0,
+          toplam,
+          kayitlar,
           kur: row.__doviz && row.__doviz !== "TRY" ? Number(row.__kur) || 1 : 1,
-          hesapId,
-          tarih: row.__odemeTarihi || bugunIso(),
           belgeNo: row.faturaNo && row.faturaNo !== "—" ? row.faturaNo : "",
           belgeTuru: config.docNoun,
           cari: partySelection,
         }),
       );
+      row.odemeDurumu = odemeEtiketi(row.__odeme as OdemeKodu, odemeYon);
       if (hesapId && kod !== "bekliyor") store.setOzelVeri(SON_ODEME_HESABI_KEY, () => hesapId);
     }
     if (mevcut) {

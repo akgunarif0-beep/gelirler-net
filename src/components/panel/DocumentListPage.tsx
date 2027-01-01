@@ -30,12 +30,11 @@ import { PageHeading } from "@/components/ui/Card";
 import { SubNavTabs } from "@/components/ui/SubNavTabs";
 import { Modal } from "@/components/ui/Modal";
 import { Badge, StatusBadge } from "@/components/ui/Badge";
-import { tutarCoz, type OdemeSecimi } from "./OdemeDurumuSecici";
 import { OdemeHizliMenu } from "./OdemeHizliMenu";
 import { BelgeNotHucresi, bagliFirmaCoz, belgeNotu } from "./BelgeNotHucresi";
-import { SON_ODEME_HESABI_KEY, odemeHesabiniGeriAl, odemeyiHesabaYansit } from "@/lib/odeme-hesap";
+import { SON_ODEME_HESABI_KEY, odemeHesabiniGeriAl, odemeKayitlariniYansit } from "@/lib/odeme-hesap";
 import { STOK_YONU, belgeStokunuGuncelle } from "./belge-stok";
-import { GECIKMIS, odemeDurumu, odemeEtiketi, odemeFiltreSecenekleri, odemeTonu, odemeYonu } from "@/lib/odeme-durumu";
+import { GECIKMIS, acikEtiketi, odemeDurumu, odemeEtiketi, odemeFiltresineUyar, odemeFiltreSecenekleri, odemeKayitlari, odemeTonu, odemeYonu, type OdemeKaydi, type OdemeKodu } from "@/lib/odeme-durumu";
 import { downloadCsv, cn } from "@/lib/utils";
 import { useMukellefStore } from "@/lib/mukellef-store";
 import { buildDocRows, type DocumentModuleConfig } from "@/lib/document-modules";
@@ -131,54 +130,63 @@ export function DocumentListPage({
   const odemeOzeti = useMemo(() => {
     if (!odemeYon) return null;
     let bekleyen = 0;
+    let bekleyenAdet = 0;
     let geciken = 0;
     let gecikenAdet = 0;
+    let kismiKalan = 0;
+    let kismiOdenen = 0;
+    let kismiAdet = 0;
     for (const r of hamRows) {
       const d = odemeDurumu(r, odemeYon);
       // Döviz faturalarında kalan tutar TL karşılığıyla toplanır.
       const kur = r.__doviz && r.__doviz !== "TRY" ? Number(r.__kur) || 1 : 1;
       bekleyen += d.kalan * kur;
+      if (d.kalan > 0) bekleyenAdet++;
       if (d.gecikmis) {
         geciken += d.kalan * kur;
         gecikenAdet++;
       }
+      if (d.kod === "kismi") {
+        kismiKalan += d.kalan * kur;
+        kismiOdenen += d.odenen * kur;
+        kismiAdet++;
+      }
     }
-    return { bekleyen, geciken, gecikenAdet };
+    return { bekleyen, bekleyenAdet, geciken, gecikenAdet, kismiKalan, kismiOdenen, kismiAdet };
   }, [hamRows, odemeYon]);
   const [odemeMenu, setOdemeMenu] = useState<{ satir: Record<string, string>; hedef: HTMLElement } | null>(null);
   const odemeMenuKapat = useCallback(() => setOdemeMenu(null), []);
-  /** Ödeme durumunu günceller; tutar seçilen kasa/banka hesabına yansır (eski yansıma geri alınır). */
-  const odemeKaydet = (satir: Record<string, string>, secim: Required<OdemeSecimi>) => {
+  /**
+   * Belgenin tahsilat/ödeme kayıtlarını (taksitleri) kaydeder: her kayıt kendi hesabına ayrı hareket olarak
+   * yansır, eski hareketler geri alınır. Kısmi ödemeler tamamlanana kadar "Kısmi Tahsil" olarak izlenir.
+   */
+  const odemeKaydet = (satir: Record<string, string>, kayitlar: OdemeKaydi[]) => {
     if (!odemeYon || !store) return;
-    const toplam = Number(satir.__toplam) || 0;
-    const tutar = tutarCoz(secim.odenen);
-    const kod = secim.kod === "kismi" && toplam > 0 && tutar >= toplam ? "tam" : secim.kod === "kismi" && tutar <= 0 ? "bekliyor" : secim.kod;
-    const odenen = kod === "kismi" ? tutar : kod === "tam" ? toplam : 0;
-    const hesapAlanlari = odemeyiHesabaYansit(store, {
+    const onceki = odemeKayitlari(satir);
+    const alanlar = odemeKayitlariniYansit(store, {
       belgeId: satir.__rowId,
       yon: odemeYon,
-      kod,
-      odenenBelge: odenen,
+      toplam: Number(satir.__toplam) || 0,
+      kayitlar,
       kur: satir.__doviz && satir.__doviz !== "TRY" ? Number(satir.__kur) || 1 : 1,
-      hesapId: secim.hesapId,
-      tarih: secim.tarih,
       belgeNo: satir.faturaNo ?? "",
       belgeTuru: config.docNoun,
       cari: satir.musteri ?? satir.musteriTedarikci ?? "",
     });
-    store.updateDocumentRow(config.key, satir.__rowId, {
-      __odeme: kod,
-      __odenen: String(odenen),
-      __odemeTarihi: kod === "bekliyor" ? "" : secim.tarih,
-      odemeDurumu: odemeEtiketi(kod, odemeYon),
-      ...hesapAlanlari,
-    });
-    if (secim.hesapId && kod !== "bekliyor") store.setOzelVeri(SON_ODEME_HESABI_KEY, () => secim.hesapId);
+    const kod = alanlar.__odeme as OdemeKodu;
+    const guncel = { ...alanlar, odemeDurumu: odemeEtiketi(kod, odemeYon) };
+    store.updateDocumentRow(config.key, satir.__rowId, guncel);
+    const eklenen = kayitlar.length > onceki.length ? kayitlar[kayitlar.length - 1] : null;
+    if (eklenen?.hesapId) store.setOzelVeri(SON_ODEME_HESABI_KEY, () => eklenen.hesapId);
+    const d = odemeDurumu({ ...satir, ...guncel }, odemeYon);
+    const para = (n: number) => n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     store.pushToast(
-      `${satir.faturaNo ?? "Belge"}: ${odemeEtiketi(kod, odemeYon)}${hesapAlanlari.__odemeHesap ? ` · ${hesapAlanlari.__odemeHesap} hesabına işlendi` : ""}`,
+      `${satir.faturaNo ?? "Belge"}: ${odemeEtiketi(kod, odemeYon)}${kod === "kismi" ? ` · kalan ${para(d.kalan)}` : ""}${eklenen && alanlar.__odemeHesap ? ` · ${alanlar.__odemeHesap} hesabına işlendi` : ""}`,
       "success",
     );
-    setOdemeMenu(null);
+    // Bir kayıt silindiyse menü güncel haliyle açık kalır; ekleme/temizlemede kapanır.
+    if (kayitlar.length && kayitlar.length < onceki.length) setOdemeMenu((m) => (m ? { ...m, satir: { ...satir, ...guncel } } : m));
+    else setOdemeMenu(null);
   };
 
   // Cari adının altındaki not satırı: belgenin notu, yoksa carinin bağlı olduğu firma/SMMM (cari kartının notlarından).
@@ -263,7 +271,9 @@ export function DocumentListPage({
     }
     for (const f of selectFilters) {
       const val = filterValues[f.key];
-      if (val) result = result.filter((r) => r[f.key] === val);
+      if (!val) continue;
+      if (f.key === "odemeDurumu" && odemeYon) result = result.filter((r) => odemeFiltresineUyar(r, odemeYon, val));
+      else result = result.filter((r) => r[f.key] === val);
     }
     if (dateFilter && (dateFrom || dateTo)) {
       const from = dateFrom ? new Date(dateFrom) : null;
@@ -277,7 +287,7 @@ export function DocumentListPage({
       });
     }
     return result;
-  }, [rows, query, filterValues, dateFrom, dateTo, config, selectFilters, dateFilter, cariKolonu, bagliFirma]);
+  }, [rows, query, filterValues, dateFrom, dateTo, config, selectFilters, dateFilter, cariKolonu, bagliFirma, odemeYon]);
 
   const sorted = useMemo(() => {
     if (!sort) return filtered;
@@ -470,15 +480,42 @@ export function DocumentListPage({
           <button
             type="button"
             onClick={() => {
-              setFilterValues((p) => ({ ...p, odemeDurumu: "" }));
+              setFilterValues((p) => ({ ...p, odemeDurumu: acikEtiketi(odemeYon) }));
               setPage(1);
             }}
-            className="rounded-lg border border-border bg-card px-3 py-1.5 text-left hover:border-primary"
+            title="Tamamı ödenmemiş belgeleri (bekleyen + kısmi) listele"
+            className={cn(
+              "rounded-lg border bg-card px-3 py-1.5 text-left hover:border-primary",
+              filterValues.odemeDurumu === acikEtiketi(odemeYon) ? "border-primary ring-2 ring-primary/15" : "border-border",
+            )}
           >
             <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-text">
-              {odemeYon === "tahsilat" ? "Tahsil edilecek" : "Ödenecek"}
+              {odemeYon === "tahsilat" ? "Tahsil edilecek" : "Ödenecek"} ({odemeOzeti.bekleyenAdet})
             </span>
             <span className="font-bold tabular-nums text-foreground">₺{tlKisa(odemeOzeti.bekleyen)}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setFilterValues((p) => ({ ...p, odemeDurumu: odemeEtiketi("kismi", odemeYon) }));
+              setPage(1);
+            }}
+            title={odemeYon === "tahsilat" ? "Kısmi tahsil edilen, tamamlanmayı bekleyen faturalar" : "Kısmi ödenen, tamamlanmayı bekleyen faturalar"}
+            className={cn(
+              "rounded-lg border bg-card px-3 py-1.5 text-left hover:border-primary",
+              filterValues.odemeDurumu === odemeEtiketi("kismi", odemeYon)
+                ? "border-primary ring-2 ring-primary/15"
+                : odemeOzeti.kismiAdet
+                  ? "border-primary/40"
+                  : "border-border",
+            )}
+          >
+            <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-text">
+              {odemeYon === "tahsilat" ? "Kısmi tahsil" : "Kısmi ödenen"} ({odemeOzeti.kismiAdet})
+            </span>
+            <span className={cn("font-bold tabular-nums", odemeOzeti.kismiAdet ? "text-primary" : "text-foreground")}>
+              kalan ₺{tlKisa(odemeOzeti.kismiKalan)}
+            </span>
           </button>
           <button
             type="button"
@@ -489,6 +526,7 @@ export function DocumentListPage({
             className={cn(
               "rounded-lg border bg-card px-3 py-1.5 text-left",
               odemeOzeti.gecikenAdet ? "border-destructive/40 hover:border-destructive" : "border-border hover:border-primary",
+              filterValues.odemeDurumu === GECIKMIS && "ring-2 ring-destructive/15",
             )}
           >
             <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-text">Gecikmiş ({odemeOzeti.gecikenAdet})</span>
@@ -798,13 +836,23 @@ export function DocumentListPage({
                               {d.etiket}
                               <ChevronDown size={11} className="opacity-60" />
                             </Badge>
-                            {row.__odemeHesap && d.kod !== "bekliyor" ? (
+                            {row.__odemeHesap && d.kod === "tam" ? (
                               <span className="max-w-[150px] truncate text-[10px] text-muted-text" title={row.__odemeHesap}>{row.__odemeHesap}</span>
                             ) : null}
                             {d.gecikmis ? (
-                              <span className="text-[10px] text-destructive-text">{d.gecikmeGun} gün · kalan {tlKisa(d.kalan)}</span>
-                            ) : d.kod === "kismi" ? (
-                              <span className="text-[10px] text-muted-text">kalan {tlKisa(d.kalan)}</span>
+                              <span className="text-[10px] text-destructive-text">
+                                {d.gecikmeGun} gün{d.kod === "kismi" ? " gecikti" : ` · kalan ${tlKisa(d.kalan)}`}
+                              </span>
+                            ) : null}
+                            {d.kod === "kismi" ? (
+                              <span className="flex w-[150px] flex-col gap-0.5" title={`${odemeKayitlari(row).length} ${odemeYon === "tahsilat" ? "tahsilat" : "ödeme"} · ödenen ${tlKisa(d.odenen)} / ${tlKisa(d.toplam)}`}>
+                                <span className="h-1 overflow-hidden rounded-full bg-muted-bg">
+                                  <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Math.round((d.odenen / (d.toplam || 1)) * 100))}%` }} />
+                                </span>
+                                <span className="text-[10px] tabular-nums text-muted-text">
+                                  {tlKisa(d.odenen)} / {tlKisa(d.toplam)} · <span className="font-semibold text-primary">kalan {tlKisa(d.kalan)}</span>
+                                </span>
+                              </span>
                             ) : null}
                           </button>
                         </td>

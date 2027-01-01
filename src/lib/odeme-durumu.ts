@@ -23,9 +23,53 @@ export function odemeEtiketi(kod: OdemeKodu, yon: OdemeYonu): string {
 
 export const GECIKMIS = "Gecikmiş";
 
+/** Tamamı ödenmemiş belgeler (bekleyen + kısmi, gecikmişler dahil) — takip listesi filtresi. */
+export function acikEtiketi(yon: OdemeYonu): string {
+  return yon === "tahsilat" ? "Tahsil Edilmeyenler (Bekleyen + Kısmi)" : "Ödenmeyenler (Bekleyen + Kısmi)";
+}
+
 /** Filtre seçenekleri (liste ekranı). */
 export function odemeFiltreSecenekleri(yon: OdemeYonu): string[] {
-  return [odemeEtiketi("bekliyor", yon), odemeEtiketi("kismi", yon), GECIKMIS, odemeEtiketi("tam", yon)];
+  return [acikEtiketi(yon), odemeEtiketi("bekliyor", yon), odemeEtiketi("kismi", yon), GECIKMIS, odemeEtiketi("tam", yon)];
+}
+
+/** Ödeme durumu filtresi: "açık" ve "kısmi" seçenekleri gecikmiş olanları da kapsar. */
+export function odemeFiltresineUyar(r: Record<string, string>, yon: OdemeYonu, secim: string): boolean {
+  const d = odemeDurumu(r, yon);
+  if (secim === acikEtiketi(yon)) return d.kod !== "tam";
+  if (secim === odemeEtiketi("kismi", yon)) return d.kod === "kismi";
+  if (secim === odemeEtiketi("bekliyor", yon)) return d.kod === "bekliyor" && !d.gecikmis;
+  if (secim === GECIKMIS) return d.gecikmis;
+  return d.kod === "tam";
+}
+
+/** Bir belgeye yapılan tek bir tahsilat / ödeme (taksit). Tutar belge para biriminde. */
+export interface OdemeKaydi {
+  id: string;
+  /** YYYY-MM-DD */
+  tarih: string;
+  tutar: number;
+  /** Yansıdığı kasa/banka hesabının satır kimliği ("" → hesaba yansımadı) */
+  hesapId: string;
+}
+
+/**
+ * Belgenin tahsilat / ödeme kayıtları. Yeni kayıtlar `__tahsilatlar` alanında tutulur; bu alan yoksa
+ * (eski belge) mevcut ödeme bilgisi tek bir kayıt sayılır.
+ */
+export function odemeKayitlari(r: Record<string, string>): OdemeKaydi[] {
+  if (r.__tahsilatlar) {
+    try {
+      const l = JSON.parse(r.__tahsilatlar) as OdemeKaydi[];
+      if (Array.isArray(l)) return l.filter((k) => k && Number(k.tutar) > 0).map((k) => ({ ...k, tutar: Number(k.tutar) }));
+    } catch {
+      /* bozuk kayıt: aşağıdaki eski biçime düş */
+    }
+  }
+  const kod = r.__odeme;
+  if (kod !== "tam" && kod !== "kismi") return [];
+  const tutar = kod === "tam" ? Number(r.__toplam) || 0 : Number(r.__odenen) || 0;
+  return tutar > 0 ? [{ id: "k1", tarih: (r.__odemeTarihi || r.__tarih || "").slice(0, 10), tutar, hesapId: r.__odemeHesapId || "" }] : [];
 }
 
 export interface OdemeDurumu {
@@ -46,10 +90,18 @@ export const bugunIso = () => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
+function tutarMetniCoz(s?: string): number {
+  const t = (s ?? "").replace(/[^\d.,]/g, "");
+  if (!t) return 0;
+  const n = t.includes(",") ? Number(t.replace(/\./g, "").replace(",", ".")) : Number(t);
+  return Number.isFinite(n) ? n : 0;
+}
+
 /** Belge satırından ödeme durumunu hesaplar (__odeme, __odenen, __toplam, __vade alanları). */
 export function odemeDurumu(r: Record<string, string>, yon: OdemeYonu, bugun = bugunIso()): OdemeDurumu {
   const kod: OdemeKodu = r.__odeme === "tam" || r.__odeme === "kismi" ? r.__odeme : "bekliyor";
-  const toplam = Number(r.__toplam) || 0;
+  // Eski/örnek kayıtlarda __toplam yoksa listedeki "Tutar" metninden okunur ("2.500,00 TRY", "₺52.650,25")
+  const toplam = Number(r.__toplam) || tutarMetniCoz(r.tutar ?? r.Tutar);
   const odenen = kod === "tam" ? toplam : kod === "kismi" ? Math.min(Number(r.__odenen) || 0, toplam || Infinity) : 0;
   const vade = (r.__vade || "").slice(0, 10);
   const gecikmis = kod !== "tam" && !!vade && vade < bugun;
